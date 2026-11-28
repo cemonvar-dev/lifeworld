@@ -103,7 +103,24 @@
 	.fv-g small{font-size:11px;color:var(--fv-ink3)}
 	.fv-leaf{position:fixed;z-index:9999;pointer-events:none;font-size:22px;transform:translate(-50%,-50%);animation:fvFly 1.1s cubic-bezier(.15,.8,.3,1) forwards}
 	@keyframes fvFly{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}15%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--rot))}}
-	@media (max-width:640px){.fv-focus{padding:18px}.fv-main{gap:14px;margin:16px 0}.fv-bar{width:100px}.fv-big{padding:0 16px}}
+	@media (max-width:640px){
+		.fv-focus{padding:14px;border-radius:20px}.fv-main{gap:12px;margin:12px 0}.fv-bar{width:100px}
+		.fv-eyebrow{font-size:10.5px;padding:4px 10px}
+		.fv-focus .fv-plant{width:60px!important;height:60px!important}
+		.fv-focus .fv-plant svg{width:60px;height:60px}
+		.fv-focus .fv-plant span{font-size:26px!important}
+		.fv-main h2{font-size:21px}.fv-why{margin-top:4px;font-size:13px;line-height:1.4}
+		.fv-actions{gap:8px}.fv-big{height:42px;padding:0 14px;border-radius:14px;font-size:14.5px}
+		.fv-meta{margin-top:10px;gap:12px;font-size:12px}
+		.fv-hello{margin-bottom:10px}.fv-hello h1{font-size:22px}.fv-hello p{font-size:13px}
+		.fv-strip{gap:6px;margin-bottom:6px}.fv-day{width:48px;padding:6px 0;border-radius:15px}.fv-day b{font-size:16px}
+		.fv-qhead{margin:16px 4px 8px}.fv-qhead h3{font-size:16px}
+		.fv-q{gap:10px;padding:7px 10px 7px 7px;border-radius:15px;margin-bottom:6px}
+		.fv-q .ic{width:34px;height:34px;border-radius:11px;font-size:17px}
+		.fv-q .tx b{font-size:14.5px}.fv-q .tx small{font-size:12px}
+		.fv-tick{width:30px;height:30px;border-radius:10px}
+		.fv-calm{padding:28px 18px}.fv-calm .e{font-size:40px}.fv-calm h2{font-size:20px}
+	}
 	@media (prefers-reduced-motion:reduce){#focusView *{animation:none!important;transition:none!important}}
 	.wk-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:10px;flex-wrap:wrap}
 	.wk-head h1{font-size:clamp(24px,3vw,32px);font-weight:800;letter-spacing:-.02em;color:var(--lw-ink);line-height:1.1}
