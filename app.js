@@ -3037,7 +3037,7 @@ function buildTaskContext() {
 		const todayLog = logs.find(l => logDay(l) === todayStr);
 		const recentLogs = logs.slice(0, 7).map(l => `${logDay(l)}: ${l.status}${l.note ? ' — ' + l.note : ''}`).join('; ');
 
-		return `• id=${task.id} "${task.name}" | tags: [${(task.tag_ids || []).map(tagPath).join(', ')}] | freq: ${task.frequency_mode}${task.frequency_mode === 'weekly' && repeatEvery(task) > 1 ? ` (every ${repeatEvery(task)} weeks)` : ''}${task.end_date ? ' | date: ' + task.end_date : ''}${task.day_of_month ? ' | dom: ' + task.day_of_month : ''} | lifecycle: ${task.status || 'in progress'} | health: ${health}% (${plant.label}) | total logs: ${logs.length} | today: ${todayLog ? todayLog.status : 'no action'}${typeof isTileScheduledToday === 'function' && isTileScheduledToday(task.id) ? ' (due today)' : ''} | recent: ${recentLogs || 'none'} | facts: ${tileCoachFacts(task)}${(h => h ? ' | history: ' + h : '')(coachHistory(task))}`;
+		return `• id=${task.id} "${task.name}"${task.pinned ? ' | 📌 pinned' : ''} | tags: [${(task.tag_ids || []).map(tagPath).join(', ')}] | freq: ${task.frequency_mode}${task.frequency_mode === 'weekly' && repeatEvery(task) > 1 ? ` (every ${repeatEvery(task)} weeks)` : ''}${task.end_date ? ' | date: ' + task.end_date : ''}${task.day_of_month ? ' | dom: ' + task.day_of_month : ''} | lifecycle: ${task.status || 'in progress'} | health: ${health}% (${plant.label}) | total logs: ${logs.length} | today: ${todayLog ? todayLog.status : 'no action'}${typeof isTileScheduledToday === 'function' && isTileScheduledToday(task.id) ? ' (due today)' : ''} | recent: ${recentLogs || 'none'} | facts: ${tileCoachFacts(task)}${(h => h ? ' | history: ' + h : '')(coachHistory(task))}`;
 	});
 
 	const overallHealth = tiles.length > 0 ? Math.round(tiles.reduce((s, t) => s + (t.health || 0), 0) / tiles.length) : 0;
@@ -3048,6 +3048,7 @@ function buildTaskContext() {
 
 	return `Today: ${todayLocal()} (${new Date().toLocaleDateString('en-US', { weekday: 'long' })}), timezone: ${Intl.DateTimeFormat().resolvedOptions().timeZone}
 Total tasks: ${tiles.length}
+Pinned tasks (📌, shown in the user's "Pinned" group): ${Object.values(rawTiles).filter(t => t.pinned).length}
 Overall avg health: ${overallHealth}%
 Today's progress: ${doneToday} done, ${skippedToday} skipped, ${noActionToday} still due today
 
