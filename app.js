@@ -2740,6 +2740,55 @@ function applyFilters() {
 			filtered = filtered.filter(t => terms.every(term => matchesSearchTerm(t, term)));
 		}
 	renderGallery(filtered);
+	renderSearchTagMatches(terms);
+}
+
+// The tag plus every ancestor (a tile tagged "Running" also belongs to "Health").
+function tagWithAncestors(id) {
+	const out = [];
+	const seen = new Set();
+	let cur = id;
+	while (cur && TAGS_BY_ID[cur] && !seen.has(cur)) {
+		seen.add(cur);
+		out.push(cur);
+		cur = TAGS_BY_ID[cur].parent_id;
+	}
+	return out;
+}
+
+// While searching, show the tags whose name matches as tappable pills above
+// the tiles. Tapping one opens that tag as a list (the tag and all its tiles).
+function renderSearchTagMatches(terms) {
+	const box = document.getElementById('searchTagMatches');
+	if (!box) return;
+	const words = (terms || []).map(s => String(s).trim().toLowerCase())
+		.filter(s => s && s !== 'overdue' && !MONTH_NAMES.includes(s));
+	const matches = words.length
+		? TAGS.filter(tag => words.some(w => (tag.name || '').toLowerCase().includes(w)))
+		: [];
+	if (!matches.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+	const isOpen = t => !['completed', 'cancelled', 'failed'].includes(t.taskStatus);
+	const countFor = id => {
+		const wanted = getDescendantIds(id);
+		wanted.add(id);
+		return tiles.filter(t => isOpen(t) && (t.tags || []).some(tg => wanted.has(tg))).length;
+	};
+	matches.sort((a, b) => tagPath(a.id).localeCompare(tagPath(b.id)));
+	box.innerHTML = matches.slice(0, 12).map(tag => {
+		const color = window.tagColor ? window.tagColor(tag.id) : '';
+		const dot = color ? `<span class="inline-block w-2.5 h-2.5 rounded-full shrink-0" style="background:${escapeHtml(color)}" aria-hidden="true"></span>` : '🏷️';
+		const n = countFor(tag.id);
+		return `<button type="button" data-tag-match="${escapeHtml(String(tag.id))}" translate="no" class="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 px-3 py-1 text-sm font-medium shadow-sm hover:bg-blue-100 transition">${dot}<span>${escapeHtml(tagPath(tag.id))}</span><span class="text-xs font-semibold px-1.5 py-0.5 rounded-full bg-white/80 text-blue-600">${n}</span><span class="text-blue-300" aria-hidden="true">›</span></button>`;
+	}).join('');
+	box.classList.remove('hidden');
+	box.querySelectorAll('[data-tag-match]').forEach(b => b.addEventListener('click', () => {
+		const id = b.dataset.tagMatch;
+		const tagId = TAGS_BY_ID[id] ? id : (TAGS.find(t => String(t.id) === id) || {}).id;
+		if (tagId == null) return;
+		if (window.openTagList) window.openTagList(tagId); else setTagFilter(tagId);
+		syncSearchClear();
+		window.track?.('search_tag_opened');
+	}));
 }
 
 const MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
@@ -2755,7 +2804,10 @@ function matchesSearchTerm(t, rawTerm) {
 		return new Date(t.lastUpdate).toLocaleString('default', { month: 'long' }).toLowerCase() === term;
 	}
 	const nameMatch = t.name.toLowerCase().includes(term);
-	const tagMatch = (t.tags || []).some(id => tagName(id).toLowerCase().includes(term));
+	// A tile matches its own tags and their parents (search "health" finds a "Running" tile).
+	const tagMatch = (t.tags || []).some(id =>
+		tagName(id).toLowerCase().includes(term) ||
+		tagWithAncestors(id).some(a => tagName(a).toLowerCase().includes(term)));
 	return nameMatch || tagMatch;
 }
 
