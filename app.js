@@ -2892,6 +2892,9 @@ function applyFilters() {
 		if (terms.length) {
 			filtered = filtered.filter(t => terms.every(term => matchesSearchTerm(t, term)));
 		}
+		// All · Routines · One-time switch (focus.js); counts reflect the other filters.
+		window.lwRenderTileKinds?.(filtered);
+		if (window.lwOfKind) filtered = filtered.filter(window.lwOfKind);
 	renderGallery(filtered);
 	renderSearchTagMatches(terms);
 }

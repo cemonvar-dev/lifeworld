@@ -106,9 +106,9 @@
 	.fv-calm h2{margin-top:8px;font-size:24px;font-weight:800;color:var(--lw-ink)}
 	.fv-calm p{margin-top:6px;color:var(--fv-ink2)}
 	.fv-calm button{margin-top:14px}
-	.fv-kinds{display:flex;gap:4px;padding:3px;margin:0 0 12px;width:max-content;max-width:100%;border-radius:999px;background:var(--lw-glass);box-shadow:inset 0 0 0 1px var(--fv-line)}
-	.fv-kinds button{height:30px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:700;color:var(--fv-ink2);white-space:nowrap;transition:all .15s}
-	.fv-kinds button i{font-style:normal;font-weight:600;color:var(--fv-ink3);margin-left:5px}
+	.fv-kinds{display:flex;gap:4px;padding:3px;margin:0 0 12px;width:max-content;max-width:100%;border-radius:999px;background:var(--lw-glass);box-shadow:inset 0 0 0 1px var(--lw-line)}
+	.fv-kinds button{height:30px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:700;color:var(--lw-ink2);white-space:nowrap;transition:all .15s}
+	.fv-kinds button i{font-style:normal;font-weight:600;color:var(--lw-ink3);margin-left:5px}
 	.fv-kinds button.on{background:var(--lw-surface);color:var(--lw-brand);box-shadow:inset 0 0 0 1px var(--lw-brand-line),0 2px 6px rgba(76,62,140,.08)}
 	.fv-kinds button.on i{color:var(--lw-brand)}
 	.fv-qhead{display:flex;justify-content:space-between;align-items:baseline;margin:24px 4px 10px}
@@ -368,15 +368,28 @@
 
 	// All · Routines · One-time switch. Shown only when the day mixes both kinds
 	// (or a filter is on, so it can always be turned off again).
-	function renderKinds(s) {
-		const box = document.getElementById('fvKinds');
-		const list = [...s.done, ...s.skipped, ...s.remaining];
+	// The same switch (and the same saved choice) is used by Today, Week and All tiles.
+	function renderKinds(s, id = 'fvKinds') {
+		const box = document.getElementById(id);
+		if (!box) return;
+		const list = Array.isArray(s) ? s : [...s.done, ...s.skipped, ...s.remaining];
 		const once = list.filter(isOnce).length, routine = list.length - once;
 		if (kind === 'all' && (!once || !routine)) { box.innerHTML = ''; box.style.display = 'none'; return; }
 		const b = (k, label, n) => `<button type="button" class="${kind === k ? 'on' : ''}" data-fv-kind="${k}" aria-pressed="${kind === k}">${esc(label)}<i>${n}</i></button>`;
 		box.style.display = '';
 		box.innerHTML = b('all', _t('All'), list.length) + b('routine', _t('Routines'), routine) + b('once', _t('One-time'), once);
 	}
+	function setKind(k) {
+		kind = ['routine', 'once'].includes(k) ? k : 'all';
+		try { localStorage.setItem(KIND_KEY, kind); } catch (err) {}
+		window.track?.('today_kind', { kind, view });
+		if (view === 'week') renderWeek();
+		else if (view === 'tiles') { if (typeof applyFilters === 'function') applyFilters(); }
+		else render(true);
+	}
+	// app.js's tile grid asks these: is a tile in the chosen kind, and draw the switch.
+	window.lwOfKind = t => ofKind(t);
+	window.lwRenderTileKinds = list => renderKinds(list, 'tlKinds');
 
 	// Health per top-level tag (including its sub-tags), tap opens that tag as a list.
 	function renderGarden() {
@@ -585,12 +598,14 @@
 		const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
 		const fmt = d => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 		let total = 0, handled = 0;
-		const cols = [];
+		const cols = [], seen = new Map();
 		for (let i = 0; i < 7; i++) {
 			const d = new Date(mon); d.setDate(mon.getDate() + i);
 			const day = iso(d);
 			const isToday = day === todayStr, future = day > todayStr;
-			const { done, skipped, remaining } = getTodaySummary(isToday ? undefined : day);
+			const daySum = getTodaySummary(isToday ? undefined : day);
+			[...daySum.done, ...daySum.skipped, ...daySum.remaining].forEach(t => seen.set(t.id, t));
+			const { done, skipped, remaining } = byKind(daySum);
 			if (!future) { total += done.length + skipped.length + remaining.length; handled += done.length + skipped.length; }
 			const chip = (t, state) => {
 				const mark = state === 'done' ? '✓' : state === 'skipped' ? '–' : '';
@@ -615,8 +630,10 @@
 					<button type="button" data-wk-shift="1" aria-label="${esc(_t('Next week'))}">›</button>
 				</div>
 			</div>
+			<div class="fv-kinds" id="wkKinds" role="group" aria-label="${esc(_t('View'))}"></div>
 			<div class="wk-legend"><span><i class="d"></i>${esc(_t('Done'))}</span><span><i class="s"></i>${esc(_t('Skipped'))}</span><span><i class="m"></i>${esc(_t('Missed'))}</span><span><i></i>${esc(_t('Planned'))}</span></div>
 			<div class="wk-board">${cols.join('')}</div>`;
+		renderKinds([...seen.values()], 'wkKinds');
 	}
 
 	function setView(v) {
@@ -634,6 +651,7 @@
 		document.querySelectorAll('#viewTabs [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
 		if (view === 'today' || view === 'dashboard') render();
 		if (view === 'week') renderWeek();
+		if (view === 'tiles' && typeof applyFilters === 'function') applyFilters();
 	}
 
 	function mount() {
@@ -642,6 +660,8 @@
 		const style = document.createElement('style');
 		style.textContent = css;
 		document.head.appendChild(style);
+		gallerySection.insertAdjacentHTML('afterbegin', `<div class="fv-kinds" id="tlKinds" role="group" aria-label="${esc(_t('View'))}" style="display:none"></div>`);
+		document.getElementById('tlKinds').addEventListener('click', e => { const b = e.target.closest('[data-fv-kind]'); if (b) setKind(b.dataset.fvKind); });
 		gallerySection.insertAdjacentHTML('beforebegin', `
 			<nav id="viewTabs" aria-label="${esc(_t('View'))}">
 				<button type="button" data-view="dashboard">📊 <span>${esc(_t('Dashboard'))}</span></button>
@@ -680,12 +700,7 @@
 			const el = e.target.closest('[data-fv-kind],[data-fv-done],[data-fv-skip],[data-fv-tick],[data-fv-open],[data-day],[data-fv-tag],[data-fv-add]');
 			if (!el) return;
 			const d = el.dataset;
-			if (d.fvKind) {
-				kind = d.fvKind;
-				try { localStorage.setItem(KIND_KEY, kind); } catch (err) {}
-				render(true);
-				window.track?.('today_kind', { kind });
-			}
+			if (d.fvKind) setKind(d.fvKind);
 			else if (d.fvDone) completeFocus(d.fvDone);
 			else if (d.fvSkip) { e.stopPropagation(); logFromQueue(d.fvSkip, 'skipped'); }
 			else if (d.fvTick) { e.stopPropagation(); logFromQueue(d.fvTick, statusOf(d.fvTick) === 'skipped' ? 'skipped' : 'done'); }
@@ -707,10 +722,11 @@
 			if (el && window.openTagList) window.openTagList(el.dataset.fvTag);
 		});
 		document.getElementById('weekView').addEventListener('click', async e => {
-			const el = e.target.closest('[data-wk-tick],[data-wk-skip],[data-wk-shift],[data-fv-open],[data-day-open]');
+			const el = e.target.closest('[data-fv-kind],[data-wk-tick],[data-wk-skip],[data-wk-shift],[data-fv-open],[data-day-open]');
 			if (!el) return;
 			const d = el.dataset;
-			if (d.wkTick) { e.stopPropagation(); await logFromQueue(d.wkTick, statusOf(d.wkTick) === 'skipped' ? 'skipped' : 'done'); }
+			if (d.fvKind) setKind(d.fvKind);
+			else if (d.wkTick) { e.stopPropagation(); await logFromQueue(d.wkTick, statusOf(d.wkTick) === 'skipped' ? 'skipped' : 'done'); }
 			else if (d.wkSkip) { e.stopPropagation(); await logFromQueue(d.wkSkip, 'skipped'); }
 			else if (d.wkShift !== undefined) { weekOffset = d.wkShift === '0' ? 0 : weekOffset + Number(d.wkShift); renderWeek(); }
 			else if (d.fvOpen) openTilePopup(d.fvOpen);
