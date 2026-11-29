@@ -1849,23 +1849,176 @@ async function renderAttachments(taskId) {
 		} catch (e) { /* leave url null */ }
 		return { att, url };
 	}));
-	listEl.innerHTML = items.map(({ att, url }) => {
-		const isImg = (att.mime || '').startsWith('image/');
-		const name = escapeHtml(att.name || 'file');
-		const inner = (isImg && url)
-			? `<img src="${url}" alt="${name}" class="w-full h-20 object-cover rounded-lg border border-slate-200" />`
-			: `<div class="w-full h-20 flex flex-col items-center justify-center rounded-lg bg-slate-100 border border-slate-200 text-slate-500"><span class="text-2xl leading-none">📄</span><span class="text-[10px] px-1 mt-1 truncate w-full text-center">${name}</span></div>`;
-		return `<div class="relative group">
-			<a href="${url || '#'}" target="_blank" rel="noopener" class="block">${inner}</a>
-			<button class="att-del absolute top-1 right-1 grid place-items-center bg-black/50 hover:bg-black/70 text-white rounded-full w-5 h-5 text-xs opacity-0 group-hover:opacity-100 transition" data-id="${att.id}" data-path="${escapeHtml(att.path)}" title="Delete">&times;</button>
+	ensureGalleryStyles();
+	const images = items.filter(({ att, url }) => url && (att.mime || '').startsWith('image/'));
+	const files = items.filter(it => !images.includes(it));
+	const delBtn = (att, extra) => `<button type="button" class="att-del ${extra}" data-id="${att.id}" data-path="${escapeHtml(att.path)}" title="Delete">&times;</button>`;
+	let html = '';
+	if (images.length) {
+		const multi = images.length > 1;
+		html += `<div class="lwg-hero" tabindex="0">
+			<img class="lwg-hero-img" src="${images[0].url}" alt="${escapeHtml(images[0].att.name || '')}" />
+			${multi ? `<button type="button" class="lwg-arrow lwg-prev" aria-label="Previous">&#8249;</button>
+			<button type="button" class="lwg-arrow lwg-next" aria-label="Next">&#8250;</button>` : ''}
+			<span class="lwg-count">${multi ? `1 / ${images.length}` : '⤢'}</span>
+			${delBtn(images[0].att, 'lwg-del')}
 		</div>`;
-	}).join('');
+		if (multi) {
+			html += `<div class="lwg-thumbs">${images.map(({ att, url }, i) =>
+				`<button type="button" class="lwg-thumb${i === 0 ? ' is-active' : ''}" data-i="${i}"><img src="${url}" alt="${escapeHtml(att.name || '')}" loading="lazy" /></button>`).join('')}</div>`;
+		}
+	}
+	if (files.length) {
+		html += `<div class="grid grid-cols-3 sm:grid-cols-4 gap-2 mt-2">${files.map(({ att, url }) => {
+			const name = escapeHtml(att.name || 'file');
+			return `<div class="relative group">
+				<a href="${url || '#'}" target="_blank" rel="noopener" class="block"><div class="w-full h-20 flex flex-col items-center justify-center rounded-lg bg-slate-100 border border-slate-200 text-slate-500"><span class="text-2xl leading-none">📄</span><span class="text-[10px] px-1 mt-1 truncate w-full text-center">${name}</span></div></a>
+				${delBtn(att, 'absolute top-1 right-1 grid place-items-center bg-black/50 hover:bg-black/70 text-white rounded-full w-5 h-5 text-xs opacity-0 group-hover:opacity-100 transition')}
+			</div>`;
+		}).join('')}</div>`;
+	}
+	listEl.className = 'mb-2';
+	listEl.innerHTML = html;
+	if (images.length) wireAttachmentGallery(listEl, images);
 	listEl.querySelectorAll('.att-del').forEach(b => b.addEventListener('click', async (e) => {
 		e.preventDefault();
 		e.stopPropagation();
 		if (!confirm(_t('Delete this attachment?'))) return;
 		await deleteAttachment(b.dataset.id, b.dataset.path, taskId);
 	}));
+}
+
+// ---- Photo gallery (hero carousel + thumbnails + full-screen viewer) ----
+function ensureGalleryStyles() {
+	if (document.getElementById('lwgStyles')) return;
+	const s = document.createElement('style');
+	s.id = 'lwgStyles';
+	s.textContent = `
+.lwg-hero{position:relative;width:100%;aspect-ratio:16/10;max-height:15rem;border-radius:14px;overflow:hidden;background:var(--lw-soft,#f3f0fb);cursor:zoom-in;outline:none}
+.lwg-hero-img{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .18s}
+.lwg-arrow{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:999px;display:grid;place-items:center;font-size:24px;line-height:1;padding-bottom:3px;background:rgba(255,255,255,.88);color:#33304a;box-shadow:0 2px 8px rgba(40,30,80,.18);border:0;cursor:pointer;opacity:.9;transition:opacity .15s,transform .15s}
+.lwg-arrow:hover{opacity:1;transform:translateY(-50%) scale(1.07)}
+.lwg-prev{left:10px}.lwg-next{right:10px}
+.lwg-count{position:absolute;right:10px;bottom:10px;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.88);color:#33304a;pointer-events:none}
+.lwg-del{position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:999px;display:grid;place-items:center;font-size:16px;background:rgba(255,255,255,.88);color:#cf5b55;border:0;cursor:pointer;opacity:0;transition:opacity .15s}
+.lwg-hero:hover .lwg-del,.lwg-hero:focus-within .lwg-del{opacity:1}
+@media (hover:none){.lwg-del{opacity:1}}
+.lwg-thumbs{display:flex;gap:6px;margin-top:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.lwg-thumb{flex:0 0 auto;width:60px;height:44px;border-radius:8px;overflow:hidden;padding:0;border:2px solid transparent;opacity:.6;cursor:pointer;transition:opacity .15s,border-color .15s;background:none}
+.lwg-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.lwg-thumb:hover{opacity:.9}
+.lwg-thumb.is-active{opacity:1;border-color:var(--lw-brand,#6b5fd6)}
+.lwg-lb{position:fixed;inset:0;z-index:5000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(24,21,40,.92);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.lwg-lb-stage{position:relative;flex:1;width:100%;display:flex;align-items:center;justify-content:center;padding:56px 64px 8px;min-height:0;touch-action:pan-y}
+.lwg-lb-img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.lwg-lb .lwg-arrow{width:46px;height:46px;font-size:32px}
+.lwg-lb .lwg-prev{left:14px}.lwg-lb .lwg-next{right:14px}
+.lwg-lb-top{position:absolute;top:12px;left:16px;right:12px;display:flex;align-items:center;justify-content:space-between;color:#eeebfa;font-size:13px;font-weight:700}
+.lwg-lb-close{width:38px;height:38px;border-radius:999px;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:22px;cursor:pointer}
+.lwg-lb-close:hover{background:rgba(255,255,255,.26)}
+.lwg-lb .lwg-thumbs{justify-content:center;max-width:100%;padding:8px 16px 16px;margin:0}
+.lwg-lb .lwg-thumb{width:72px;height:52px}
+@media (max-width:640px){.lwg-lb-stage{padding:56px 8px 8px}.lwg-lb .lwg-arrow{width:38px;height:38px;font-size:26px}.lwg-lb .lwg-prev{left:6px}.lwg-lb .lwg-next{right:6px}}
+`;
+	document.head.appendChild(s);
+}
+
+// Swipe left/right on touch devices.
+function addSwipe(el, onPrev, onNext) {
+	let x0 = null, y0 = null;
+	el.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+	el.addEventListener('touchend', e => {
+		if (x0 == null) return;
+		const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+		x0 = null;
+		if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) (dx > 0 ? onPrev : onNext)();
+	});
+}
+
+function wireAttachmentGallery(root, images) {
+	const hero = root.querySelector('.lwg-hero');
+	const img = hero.querySelector('.lwg-hero-img');
+	const count = hero.querySelector('.lwg-count');
+	const del = hero.querySelector('.lwg-del');
+	const thumbs = Array.from(root.querySelectorAll('.lwg-thumbs .lwg-thumb'));
+	const n = images.length;
+	let idx = 0;
+	const show = (i) => {
+		idx = (i + n) % n;
+		const { att, url } = images[idx];
+		img.src = url;
+		img.alt = att.name || '';
+		if (n > 1) count.textContent = `${idx + 1} / ${n}`;
+		del.dataset.id = att.id;
+		del.dataset.path = att.path;
+		thumbs.forEach((t, j) => t.classList.toggle('is-active', j === idx));
+		if (thumbs[idx]) thumbs[idx].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+	};
+	const prev = hero.querySelector('.lwg-prev'), next = hero.querySelector('.lwg-next');
+	if (prev) prev.addEventListener('click', e => { e.stopPropagation(); show(idx - 1); });
+	if (next) next.addEventListener('click', e => { e.stopPropagation(); show(idx + 1); });
+	thumbs.forEach(t => t.addEventListener('click', () => show(+t.dataset.i)));
+	hero.addEventListener('keydown', e => {
+		if (e.key === 'ArrowLeft') { e.preventDefault(); show(idx - 1); }
+		else if (e.key === 'ArrowRight') { e.preventDefault(); show(idx + 1); }
+		else if (e.key === 'Enter') openLightbox(images, idx, show);
+	});
+	if (n > 1) addSwipe(hero, () => show(idx - 1), () => show(idx + 1));
+	hero.addEventListener('click', e => {
+		if (e.target.closest('.lwg-arrow, .att-del')) return;
+		openLightbox(images, idx, show);
+	});
+}
+
+// Full-screen viewer; onChange syncs the in-panel carousel to the last photo seen.
+function openLightbox(images, start, onChange) {
+	ensureGalleryStyles();
+	const n = images.length;
+	let idx = start;
+	const lb = document.createElement('div');
+	lb.className = 'lwg-lb';
+	lb.setAttribute('role', 'dialog');
+	lb.setAttribute('aria-modal', 'true');
+	lb.innerHTML = `
+		<div class="lwg-lb-top"><span class="lwg-lb-count"></span><button type="button" class="lwg-lb-close" aria-label="Close">&times;</button></div>
+		<div class="lwg-lb-stage">
+			<img class="lwg-lb-img" alt="" />
+			${n > 1 ? `<button type="button" class="lwg-arrow lwg-prev" aria-label="Previous">&#8249;</button>
+			<button type="button" class="lwg-arrow lwg-next" aria-label="Next">&#8250;</button>` : ''}
+		</div>
+		${n > 1 ? `<div class="lwg-thumbs">${images.map(({ url }, i) => `<button type="button" class="lwg-thumb" data-i="${i}"><img src="${url}" alt="" /></button>`).join('')}</div>` : ''}`;
+	const img = lb.querySelector('.lwg-lb-img');
+	const count = lb.querySelector('.lwg-lb-count');
+	const thumbs = Array.from(lb.querySelectorAll('.lwg-thumb'));
+	const show = (i) => {
+		idx = (i + n) % n;
+		img.src = images[idx].url;
+		img.alt = images[idx].att.name || '';
+		count.textContent = n > 1 ? `${idx + 1} / ${n}` : (images[idx].att.name || '');
+		thumbs.forEach((t, j) => t.classList.toggle('is-active', j === idx));
+		if (thumbs[idx]) thumbs[idx].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+	};
+	const close = () => {
+		document.removeEventListener('keydown', onKey, true);
+		lb.remove();
+		if (onChange) onChange(idx);
+	};
+	const onKey = (e) => {
+		if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+		else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); show(idx - 1); }
+		else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); show(idx + 1); }
+	};
+	document.addEventListener('keydown', onKey, true);
+	lb.querySelector('.lwg-lb-close').addEventListener('click', close);
+	const prev = lb.querySelector('.lwg-prev'), next = lb.querySelector('.lwg-next');
+	if (prev) prev.addEventListener('click', () => show(idx - 1));
+	if (next) next.addEventListener('click', () => show(idx + 1));
+	thumbs.forEach(t => t.addEventListener('click', () => show(+t.dataset.i)));
+	const stage = lb.querySelector('.lwg-lb-stage');
+	stage.addEventListener('click', e => { if (e.target === stage) close(); });
+	if (n > 1) addSwipe(stage, () => show(idx - 1), () => show(idx + 1));
+	document.body.appendChild(lb);
+	show(idx);
 }
 
 const ATTACH_MAX_BYTES = 10 * 1024 * 1024; // 10 MB, mirrors the bucket cap
