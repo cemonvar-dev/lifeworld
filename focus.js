@@ -442,7 +442,7 @@
 		if (!document.getElementById('focusView')) return;
 		if (busy) { pending = true; return; }
 		if (selDay && selDay === todayLocal()) selDay = null;
-		if (view === 'dashboard') { renderBalance(); renderGarden(); return; }
+		if (view === 'dashboard') { renderGarden(); return; }
 		renderStrip();
 		renderMain(enter);
 	}
@@ -609,7 +609,6 @@
 			</nav>
 			<section id="weekView" class="flex-1 hidden"></section>
 			<section id="dashView" class="flex-1 hidden">
-				<div class="fv-card fv-panel bal" id="fvBalance"></div>
 				<div class="fv-card fv-panel" id="fvGardenPanel">
 					<h3>${esc(_t('Your garden'))} <small>${esc(_t('health by area'))}</small></h3>
 					<div class="fv-garden" id="fvGarden"></div>
