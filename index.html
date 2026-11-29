@@ -1,196 +1,257 @@
 <!doctype html>
 <html lang="en">
 <head>
-    <!-- Supabase JS for client-side Google OAuth -->
-    <script src="https://unpkg.com/@supabase/supabase-js@2.48.0/dist/umd/supabase.js"></script>
-    <script>
-      const SUPABASE_URL = 'https://baswgycuhblyppvvdpay.supabase.co';
-      const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJhc3dneWN1aGJseXBwdnZkcGF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM5MjEwMjEsImV4cCI6MjA3OTQ5NzAyMX0.ca23kyoMFHDcTvYRGEd8Dh32Y_3AoHj22-OFVxJZTMY';
-      // In the native (Capacitor) app, OAuth can't complete in the WebView, so we
-      // use the PKCE flow + a deep-link redirect and handle the session manually.
-      const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-      window.supa = window.supabase.createClient(
-        SUPABASE_URL,
-        SUPABASE_ANON_KEY,
-        IS_NATIVE ? { auth: { flowType: 'pkce', detectSessionInUrl: false } } : {}
-      );
-    </script>
-  <!-- PostHog analytics (pageview capture on load) -->
-  <script src="posthog-init.js"></script>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="color-scheme" content="light" />
-  <title>Fiblia — Calm, focused life organization</title>
-  <meta name="description" content="Fiblia is a calm, focused way to organize the things that matter — tiles, calendar, plans, and an AI assistant that knows your tasks." />
+  <meta name="theme-color" content="#fbf8ff" />
+  <title>Fiblia — Tend your days like a garden</title>
+  <meta name="description" content="Fiblia shows you the one thing to do next, keeps every area of your life healthy at a glance, and gives you an AI coach that knows your habits and plans. Free to start." />
+  <link rel="canonical" href="https://fiblia.com/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Fiblia" />
+  <meta property="og:url" content="https://fiblia.com/" />
+  <meta property="og:title" content="Fiblia — Tend your days like a garden" />
+  <meta property="og:description" content="One thing at a time, a garden that shows how each area of your life is doing, and a coach that knows your tasks." />
+  <meta property="og:image" content="https://fiblia.com/styling/home/app-desktop.png" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="logo.png" />
   <link rel="apple-touch-icon" href="logo.png" />
-  <link rel="stylesheet" href="styling/landing.css" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styling/home.css" />
+  <!-- PostHog analytics (pageview capture on load) -->
+  <script src="posthog-init.js"></script>
 </head>
 
 <body>
-  <!-- Top nav -->
   <header class="nav">
-    <div class="nav-inner">
-      <div class="brand">
-        <img class="mark" src="logo.png" alt="Fiblia logo" />
-        <strong>Fiblia</strong>
-      </div>
+    <div class="wrap">
+      <a class="brand" href="/"><img src="logo.png" alt="" />Fiblia</a>
       <nav class="nav-links" aria-label="Primary">
-        <a class="link" href="#features">Features</a>
-        <a class="link" href="#how">How it works</a>
-        <button class="btn btn-primary" type="button" id="navSignIn">Sign in</button>
+        <a href="#ideas">How it works</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#faq">FAQ</a>
+        <a class="btn btn-soft btn-sm" href="/demo.html" data-track="demo_nav">Demo</a>
+        <button class="btn btn-primary btn-sm" type="button" data-signin>Sign in</button>
       </nav>
     </div>
   </header>
 
-  <main class="container">
+  <main>
     <!-- Hero -->
     <section class="hero">
-      <div>
-        <span class="eyebrow"><span class="spark" aria-hidden="true"></span> Calm, focused life organization</span>
-        <h1>Everything that matters,<br><span class="grad">in one calm place.</span></h1>
+      <div class="wrap">
+        <span class="eyebrow">🌱 Habits, plans and a coach in one calm app</span>
+        <h1>Tend your days <span class="hl">like a garden.</span></h1>
         <p class="lead">
-          Fiblia turns the sprawl of your days into simple tiles you can track,
-          plan, and reflect on — with a calendar, logs, moods, and an AI assistant
-          that actually knows your tasks.
+          Fiblia shows you the one thing to do next, lets you see at a glance how
+          each part of your life is doing, and gives you a coach that knows your
+          habits and plans.
         </p>
         <div class="cta-row">
-          <button class="btn btn-primary" type="button" id="heroSignIn">
-            <svg class="google-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-              <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.2l6.6-6.6C35.7 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.9 6.1C12.6 13.4 17.8 9.5 24 9.5z"/>
-              <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-2.8-.4-4.1H24v7.8h12.6c-.6 3-2.4 5.6-5.1 7.3l7.8 6.1c4.6-4.2 7.3-10.4 7.3-17.1z"/>
-              <path fill="#FBBC05" d="M10.6 28.7c-.5-1.5-.8-3.1-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C1 16.7 0 20.2 0 24s1 7.3 2.7 10.8l7.9-6.1z"/>
-              <path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.5l-7.8-6.1c-2.2 1.5-5 2.4-7.4 2.4-6.2 0-11.4-3.9-13.4-9.3l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/>
-            </svg>
-            Continue with Google
+          <button class="btn btn-primary" type="button" data-signin>
+            <span class="g-badge" aria-hidden="true"><svg viewBox="0 0 48 48" focusable="false"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.2l6.6-6.6C35.7 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.9 6.1C12.6 13.4 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-2.8-.4-4.1H24v7.8h12.6c-.6 3-2.4 5.6-5.1 7.3l7.8 6.1c4.6-4.2 7.3-10.4 7.3-17.1z"/><path fill="#FBBC05" d="M10.6 28.7c-.5-1.5-.8-3.1-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C1 16.7 0 20.2 0 24s1 7.3 2.7 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.5l-7.8-6.1c-2.2 1.5-5 2.4-7.4 2.4-6.2 0-11.4-3.9-13.4-9.3l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg></span>
+            <span class="lbl">Start free with Google</span>
           </button>
-          <a class="btn" href="#features">See what's inside</a>
+          <a class="btn" href="/demo.html" data-track="demo_hero">Try the demo, no sign-up</a>
         </div>
-        <p class="trust">Free to start · Sign in with Google · Your data stays yours.</p>
-      </div>
+        <p class="fine">Free to start · Your tiles are private to your account · Delete everything anytime</p>
 
-      <!-- Preview card -->
-      <div class="preview" aria-hidden="true">
-        <div class="preview-head"><span class="os"></span> Your Fiblia</div>
-        <div class="tiles">
-          <div class="tile">
-            <span class="emoji">🏃</span>
-            <span class="t-name">Morning run</span>
-            <span class="chip">habit</span>
-            <span class="t-meta">Daily · today</span>
+        <div class="shots">
+          <div class="frame desk">
+            <div class="bar" aria-hidden="true"><i></i><i></i><i></i></div>
+            <img src="styling/home/app-desktop.png" width="1280" height="860"
+                 alt="Fiblia's Today view: a date strip, the Morning walk card marked as needing attention, the rest of today's list, and a garden of six life areas with health rings." />
           </div>
-          <div class="tile">
-            <span class="emoji">📚</span>
-            <span class="t-name">Reading list</span>
-            <span class="chip">focus</span>
-            <span class="t-meta">3 in progress</span>
-          </div>
-          <div class="tile">
-            <span class="emoji">🌱</span>
-            <span class="t-name">Side project</span>
-            <span class="chip">plan</span>
-            <span class="t-meta">next: Fri</span>
-          </div>
-          <div class="tile">
-            <span class="emoji">💬</span>
-            <span class="t-name">Ask the AI</span>
-            <span class="chip">assistant</span>
-            <span class="t-meta">“What's left today?”</span>
+          <div class="frame phone">
+            <img src="styling/home/app-mobile.png" width="390" height="800"
+                 alt="Fiblia's Today view on a phone." />
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Features -->
-    <section class="block" id="features">
-      <div class="section-head">
-        <h2>Built for the way life actually works</h2>
-        <p>Not another rigid to-do app. Fiblia bends around your habits, projects, moods, and plans.</p>
-      </div>
+    <!-- Three ideas -->
+    <section class="block" id="ideas">
+      <div class="wrap">
+        <div class="s-head">
+          <span class="kicker">How it works</span>
+          <h2>Less list. More life.</h2>
+          <p>Most to-do apps hand you a wall of tasks. Fiblia is built around three simple ideas.</p>
+        </div>
 
-      <div class="grid-features">
-        <div class="feature">
-          <div class="icon" aria-hidden="true">🧩</div>
-          <h3>Tiles for anything</h3>
-          <p>Habits, projects, people, places — capture each as a tile and track it your own way. Add one by voice in a tap.</p>
+        <div class="idea">
+          <div class="idea-text">
+            <span class="kicker">1 · One thing at a time</span>
+            <h3>Open it and know what to do next.</h3>
+            <p>Today starts with a single card: the thing that needs you most. Mark it done or skip it, and the next one moves up. The rest wait quietly below.</p>
+            <ul class="ticks">
+              <li>Habits, one-off tasks and plans in one list</li>
+              <li>A date strip to look back or plan ahead</li>
+              <li>A week board when you want the bigger picture</li>
+            </ul>
+          </div>
+          <div class="idea-visual hide-sm">
+            <div class="frame phone"><img src="styling/home/app-mobile.png" width="390" height="800" loading="lazy" alt="The Up next card for Morning walk with Done and Skip buttons." /></div>
+          </div>
         </div>
-        <div class="feature">
-          <div class="icon" aria-hidden="true">📅</div>
-          <h3>Calendar &amp; logs</h3>
-          <p>See what's due and what you did. Log notes against any date and see how each habit is doing over time.</p>
+
+        <div class="idea flip">
+          <div class="idea-text">
+            <span class="kicker">2 · Your garden</span>
+            <h3>See how every part of your life is doing.</h3>
+            <p>Health, home, work, people, learning, money: each area grows when you keep up and wilts gently when you don't. No streaks to lose and no guilt, just an honest picture.</p>
+            <ul class="ticks">
+              <li>A health ring on every tile</li>
+              <li>"Your balance" shows where your time actually went</li>
+              <li>Spot a neglected area before it becomes a problem</li>
+            </ul>
+          </div>
+          <div class="idea-visual">
+            <div class="garden" role="img" aria-label="Example garden: six life areas, each with a health ring, and a balance bar.">
+              <div class="garden-h"><b>Your garden</b><small>health by area</small></div>
+              <div class="g-grid">
+                <div class="g-cell" style="--c:#7fd1ae;--c-bg:var(--done-bg)"><div class="ring" style="--p:82">🌿</div><b>Health</b><small>Healthy</small></div>
+                <div class="g-cell" style="--c:#f0b47a;--c-bg:var(--peach-bg)"><div class="ring" style="--p:74">🏠</div><b>Home</b><small>Healthy</small></div>
+                <div class="g-cell" style="--c:#93aef0;--c-bg:var(--sky-bg)"><div class="ring" style="--p:66">💼</div><b>Work</b><small>Growing</small></div>
+                <div class="g-cell" style="--c:#f0a3bd;--c-bg:var(--pink-bg)"><div class="ring" style="--p:38">💬</div><b>People</b><small>Wilting</small></div>
+                <div class="g-cell" style="--c:#bfb2f5;--c-bg:var(--brand-bg)"><div class="ring" style="--p:55">📚</div><b>Learning</b><small>Growing</small></div>
+                <div class="g-cell" style="--c:#7fcfc3;--c-bg:var(--mint-bg)"><div class="ring" style="--p:90">🌳</div><b>Money</b><small>Thriving</small></div>
+              </div>
+              <div class="balance">
+                <small>Your balance this week</small>
+                <div class="bal-bar" aria-hidden="true">
+                  <span style="flex:30;--c:#7fd1ae"></span><span style="flex:22;--c:#93aef0"></span><span style="flex:18;--c:#f0b47a"></span><span style="flex:14;--c:#bfb2f5"></span><span style="flex:10;--c:#7fcfc3"></span><span style="flex:6;--c:#f0a3bd"></span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="feature">
-          <div class="icon" aria-hidden="true">🏷️</div>
-          <h3>Tags &amp; moods</h3>
-          <p>Filter your world by tag or by mood, so you can zoom in on exactly what needs attention right now.</p>
-        </div>
-        <div class="feature">
-          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6" aria-hidden="true"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z"/></svg></div>
-          <h3>AI assistant</h3>
-          <p>Ask about your tasks in plain language — by voice or text. It knows your tiles and answers in context.</p>
-        </div>
-        <div class="feature">
-          <div class="icon" aria-hidden="true">🗺️</div>
-          <h3>Plans that stick</h3>
-          <p>Turn intentions into a long-term plan with clear next steps, and check items off as you go.</p>
-        </div>
-        <div class="feature">
-          <div class="icon" aria-hidden="true">🔔</div>
-          <h3>Gentle reminders</h3>
-          <p>Time-of-day summaries on your device keep today in view — without pinging you into the ground.</p>
+
+        <div class="idea">
+          <div class="idea-text">
+            <span class="kicker">3 · A coach that knows you</span>
+            <h3>Ask in plain words. Get answers about your life.</h3>
+            <p>The coach sees your tiles and your week, so it can tell you what matters most today, notice what's slipping, and help you make a habit smaller so it sticks. Type or just talk.</p>
+            <ul class="ticks">
+              <li>"What's most important today?" "Plan my weekend."</li>
+              <li>A gentle nudge when something has gone quiet</li>
+              <li>Weekly picks of things to do near you that match your interests</li>
+            </ul>
+          </div>
+          <div class="idea-visual">
+            <div class="frame phone"><img src="styling/home/app-coach.png" width="390" height="800" loading="lazy" alt="The coach chat noticing that Morning walk has been quiet for five days, with suggested replies." /></div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- How it works -->
-    <section class="block" id="how">
-      <div class="section-head">
-        <h2>Start in under a minute</h2>
-        <p>No setup, no forms. Sign in and your workspace is ready.</p>
-      </div>
-      <div class="grid-features">
-        <div class="feature">
-          <div class="icon" aria-hidden="true">1️⃣</div>
-          <h3>Sign in with Google</h3>
-          <p>One tap. No new password to remember, and your data is protected per account.</p>
+    <!-- Everything else -->
+    <section class="block" style="padding-top:20px">
+      <div class="wrap">
+        <div class="s-head">
+          <h2>The everyday things, done well</h2>
         </div>
-        <div class="feature">
-          <div class="icon" aria-hidden="true">2️⃣</div>
-          <h3>Add your first tiles</h3>
-          <p>Drop in the things on your mind. Type them or just say them out loud.</p>
-        </div>
-        <div class="feature">
-          <div class="icon" aria-hidden="true">3️⃣</div>
-          <h3>Let it come together</h3>
-          <p>Plan, log, filter, and ask the assistant. Fiblia keeps the whole picture calm and clear.</p>
+        <div class="grid">
+          <div class="card"><div class="ic" style="--c-bg:var(--sky-bg)">🗓️</div><h3>Week board</h3><p>Seven days side by side: what you did, what you skipped, what slipped.</p></div>
+          <div class="card"><div class="ic" style="--c-bg:var(--peach-bg)">🎙️</div><h3>Add by voice</h3><p>Say "water the plants every Sunday" and it becomes a tile.</p></div>
+          <div class="card"><div class="ic" style="--c-bg:var(--done-bg)">🏷️</div><h3>Areas &amp; tags</h3><p>Group tiles by area, filter by tag, find anything with search.</p></div>
+          <div class="card"><div class="ic" style="--c-bg:var(--pink-bg)">📍</div><h3>Picks near you</h3><p>Tell the coach what you enjoy and get a few ideas each week to add to your plans.</p></div>
+          <div class="card"><div class="ic" style="--c-bg:var(--brand-bg)">🌙</div><h3>Soft Dusk theme</h3><p>A calm, muted evening look that is easy on the eyes. Never harsh black.</p></div>
+          <div class="card"><div class="ic" style="--c-bg:var(--mint-bg)">🌍</div><h3>Your language</h3><p>English, Türkçe, Deutsch, Español, Français, Italiano and Nederlands.</p></div>
         </div>
       </div>
     </section>
 
-    <!-- CTA band -->
-    <section class="block">
+    <!-- Pricing -->
+    <section class="block" id="pricing">
+      <div class="wrap">
+        <div class="s-head">
+          <span class="kicker">Pricing</span>
+          <h2>Free to start. Free to stay.</h2>
+          <p>Everything you need to run your days is free. Premium is for people who talk to the coach a lot.</p>
+        </div>
+        <div class="plans">
+          <div class="plan featured">
+            <h3>Free</h3>
+            <div class="price">$0 <small>forever</small></div>
+            <p>The whole app, no trial clock.</p>
+            <ul class="ticks">
+              <li>Unlimited tiles, areas and plans</li>
+              <li>Today, Week and your garden</li>
+              <li>Voice add, tags, search and themes</li>
+              <li>The AI coach, with a daily message allowance</li>
+            </ul>
+            <button class="btn btn-primary" type="button" data-signin><span class="lbl">Start free with Google</span></button>
+          </div>
+          <div class="plan">
+            <h3>Premium <span class="tag">Coming soon</span></h3>
+            <div class="price">Soon</div>
+            <p>For heavy coach users.</p>
+            <ul class="ticks">
+              <li>Everything in Free</li>
+              <li>Unlimited coach messages</li>
+              <li>Supports an independent app</li>
+            </ul>
+            <a class="btn" href="/contact.html">Tell me when it's ready</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="block" id="faq" style="padding-top:20px">
+      <div class="wrap">
+        <div class="s-head"><span class="kicker">FAQ</span><h2>Good questions</h2></div>
+        <div class="faq">
+          <details>
+            <summary>Is it really free?</summary>
+            <p>Yes. All features are free. The only limit is a daily number of coach messages. A Premium plan with unlimited coach messages is on the way.</p>
+          </details>
+          <details>
+            <summary>Who can see my tiles?</summary>
+            <p>Only you. Your data is stored per account and protected so that one account can never read another's. We never sell your personal information.</p>
+          </details>
+          <details>
+            <summary>What does the AI coach see?</summary>
+            <p>When you chat with the coach, it receives the details of your tiles it needs to answer, such as names, schedules and recent activity, plus a short memory of past chats, and sends them to our AI provider (OpenAI) to write the reply. Notes on the tile itself and attachments are not sent. The <a href="/privacy.html">privacy policy</a> lists exactly what is shared.</p>
+          </details>
+          <details>
+            <summary>Can I take my data with me, or delete it?</summary>
+            <p>Both, anytime, from Settings › Account. Export your data, or delete your account and with it your tiles, logs, attachments and AI memory.</p>
+          </details>
+          <details>
+            <summary>Do I need a Google account?</summary>
+            <p>For now, sign-in is with Google only, so there is no new password to remember. If you just want to look around first, <a href="/demo.html">try the demo</a>: no sign-in needed.</p>
+          </details>
+          <details>
+            <summary>Does it work on my phone?</summary>
+            <p>Yes. Fiblia runs in any modern browser on phone, tablet and desktop, and you can add it to your home screen like an app.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section class="wrap">
       <div class="cta-band">
-        <h2>Bring your world into focus</h2>
-        <p>Join and set up your first tiles today. It's free to start.</p>
+        <h2>Plant your first tile today.</h2>
+        <p>It takes less than a minute, and it's free.</p>
         <div class="cta-row">
-          <button class="btn btn-primary" type="button" id="ctaSignIn">
-            <svg class="google-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-              <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.2l6.6-6.6C35.7 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.9 6.1C12.6 13.4 17.8 9.5 24 9.5z"/>
-              <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-2.8-.4-4.1H24v7.8h12.6c-.6 3-2.4 5.6-5.1 7.3l7.8 6.1c4.6-4.2 7.3-10.4 7.3-17.1z"/>
-              <path fill="#FBBC05" d="M10.6 28.7c-.5-1.5-.8-3.1-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C1 16.7 0 20.2 0 24s1 7.3 2.7 10.8l7.9-6.1z"/>
-              <path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.5l-7.8-6.1c-2.2 1.5-5 2.4-7.4 2.4-6.2 0-11.4-3.9-13.4-9.3l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/>
-            </svg>
-            Continue with Google
-          </button>
+          <button class="btn btn-primary" type="button" data-signin><span class="lbl">Start free with Google</span></button>
+          <a class="btn" href="/demo.html" data-track="demo_footer">Try the demo first</a>
         </div>
       </div>
     </section>
   </main>
 
   <footer>
-    <div class="footer-inner">
-      <span>© <span id="year"></span> Fiblia · All rights reserved.</span>
-      <nav class="footer-links" aria-label="Footer">
+    <div class="wrap">
+      <span>© <span id="year"></span> Fiblia</span>
+      <nav aria-label="Footer">
         <a href="/about.html">About</a>
         <a href="/contact.html">Contact</a>
         <a href="/security.html">Security</a>
@@ -200,35 +261,62 @@
     </div>
   </footer>
 
-  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <!-- Supabase JS for client-side Google OAuth (loaded last so it never blocks the page from showing) -->
+  <script src="https://unpkg.com/@supabase/supabase-js@2.48.0/dist/umd/supabase.js"></script>
   <script>
-    // Set year
-    $('#year').text(new Date().getFullYear());
+    const SUPABASE_URL = 'https://baswgycuhblyppvvdpay.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJhc3dneWN1aGJseXBwdnZkcGF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM5MjEwMjEsImV4cCI6MjA3OTQ5NzAyMX0.ca23kyoMFHDcTvYRGEd8Dh32Y_3AoHj22-OFVxJZTMY';
+    // In the native (Capacitor) app, OAuth can't complete in the WebView, so we
+    // use the PKCE flow + a deep-link redirect and handle the session manually.
+    const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    window.supa = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_ANON_KEY,
+      IS_NATIVE ? { auth: { flowType: 'pkce', detectSessionInUrl: false } } : {}
+    );
 
     // Google OAuth Web client ID (Google Cloud Console). Native Google Sign-In
     // returns an ID token whose audience is this client ID, which is what Supabase
     // validates.
     const GOOGLE_WEB_CLIENT_ID = '123532804532-m43p1nrqtun02isjoa5ju5nahi1knufb.apps.googleusercontent.com';
-
     const APP_URL = '/app.html';
 
-    // Every "sign in" / "continue with Google" button on the page.
-    const $signInButtons = $('#navSignIn, #heroSignIn, #ctaSignIn');
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    const signInButtons = Array.from(document.querySelectorAll('[data-signin]'));
+    let hasSession = false;
+
+    function goToApp(){ window.location.replace(APP_URL); }
+    function track(name, props){ try { window.posthog && window.posthog.capture(name, props); } catch (e) {} }
 
     // If a session already exists, offer to jump straight into the app.
-    // Native: go directly. Web: relabel the buttons to "Open app".
-    function goToApp(){ window.location.replace(APP_URL); }
-
+    // Native: go directly. Web: relabel the sign-in buttons to "Open app".
     window.supa.auth.getSession().then(({ data }) => {
-      if (data && data.session) {
-        if (IS_NATIVE) { goToApp(); return; }
-        $signInButtons.text('Open app').off('click').on('click', goToApp);
-      }
+      if (!(data && data.session)) return;
+      if (IS_NATIVE) { goToApp(); return; }
+      hasSession = true;
+      signInButtons.forEach(b => {
+        const lbl = b.querySelector('.lbl');
+        (lbl || b).textContent = 'Open app';
+        const g = b.querySelector('.g-badge'); if (g) g.remove();
+      });
     });
 
-    async function startGoogleSignIn($btn){
-      const original = $btn.html();
-      $btn.prop('disabled', true).text('Redirecting…');
+    function showError(btn, msg){
+      let el = document.getElementById('signinError');
+      if (!el) {
+        el = document.createElement('p');
+        el.id = 'signinError'; el.setAttribute('role', 'alert');
+        el.className = 'fine'; el.style.color = '#cf5b55';
+      }
+      el.textContent = msg + ' Please try again.';
+      (btn.closest('.cta-row') || btn.parentElement).after(el);
+    }
+
+    async function startGoogleSignIn(btn){
+      const original = btn.innerHTML;
+      const restore = () => { btn.disabled = false; btn.innerHTML = original; };
+      btn.disabled = true; btn.textContent = 'Redirecting…';
       try {
         if (IS_NATIVE) {
           // Native Google Sign-In (no browser): get an ID token and hand it to Supabase.
@@ -236,7 +324,7 @@
           await SL.initialize({ google: { webClientId: GOOGLE_WEB_CLIENT_ID } });
           const res = await SL.login({ provider: 'google', options: {} });
           const idToken = res && res.result && res.result.idToken;
-          if (!idToken) throw new Error('No Google ID token returned');
+          if (!idToken) throw new Error('No Google ID token returned.');
           const { error } = await window.supa.auth.signInWithIdToken({ provider: 'google', token: idToken });
           if (error) throw error;
           goToApp();
@@ -246,22 +334,20 @@
           provider: 'google',
           options: { redirectTo: window.location.origin + APP_URL }
         });
-        if (error) {
-          alert('Google login failed: ' + error.message);
-          $btn.prop('disabled', false).html(original);
-        }
+        if (error) throw error;
       } catch (e) {
-        alert('Google login error: ' + (e.message || e));
-        $btn.prop('disabled', false).html(original);
+        showError(btn, 'Google sign-in didn’t work (' + ((e && e.message) || e) + ').');
+        restore();
       }
     }
 
-    $signInButtons.on('click', function () {
-      const $btn = $(this);
-      // If we've relabeled to "Open app", the handler bound above takes over.
-      if ($btn.text() === 'Open app') return;
-      startGoogleSignIn($btn);
-    });
+    signInButtons.forEach(btn => btn.addEventListener('click', () => {
+      if (hasSession) { goToApp(); return; }
+      track('signin_clicked');
+      startGoogleSignIn(btn);
+    }));
+    document.querySelectorAll('[data-track]').forEach(a =>
+      a.addEventListener('click', () => track('demo_clicked', { from: a.dataset.track })));
   </script>
 </body>
 </html>
