@@ -9,8 +9,7 @@
 	const SLOT_ORDER = { morning: 0, afternoon: 1, evening: 2, night: 3 };
 	const SLOT_ICON = { morning: '🌅', afternoon: '☀️', evening: '🌇', night: '🌙' };
 	const FINISHED = ['completed', 'cancelled', 'failed'];
-	let view = 'today';
-	try { const v = localStorage.getItem(VIEW_KEY); view = v === 'tiles' || v === 'week' || v === 'dashboard' ? v : 'today'; } catch (e) {}
+	let view = 'dashboard';   // the app always opens on the Dashboard (the last tab is not restored)
 	let selDay = null;      // 'YYYY-MM-DD' of the selected strip day; null = today
 	let busy = false;       // focus-card animation running: hold re-renders until it ends
 	let pending = false;
