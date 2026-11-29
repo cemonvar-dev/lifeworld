@@ -26,6 +26,28 @@
 	#dashView .fv-garden{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 	@media (max-width:480px){#dashView .fv-garden{grid-template-columns:repeat(2,minmax(0,1fr))}}
 	.fv-empty{color:var(--fv-ink3);font-size:14px;padding:8px 2px}
+	#dashView{display:flex;flex-direction:column;gap:16px}
+	.bal h3{flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:2px}
+	.bal-sub{font-size:12.5px;color:var(--fv-ink3);margin-bottom:12px}
+	.bal-chips{display:inline-flex;gap:4px}
+	.bal-chip{height:28px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:700;color:var(--fv-ink2);background:var(--lw-glass);box-shadow:inset 0 0 0 1px var(--fv-line)}
+	.bal-chip.on{background:var(--lw-brand-bg);color:var(--lw-brand);box-shadow:inset 0 0 0 1px var(--lw-brand-line)}
+	.bal-bar{display:flex;height:16px;border-radius:999px;overflow:hidden;background:var(--lw-track);margin-bottom:14px}
+	.bal-bar span{height:100%;min-width:3px}
+	.bal-bar span+span{box-shadow:inset 2px 0 0 var(--lw-surface)}
+	.bal-list{display:flex;flex-direction:column;gap:2px}
+	.bal-row{display:grid;grid-template-columns:10px minmax(70px,160px) 1fr 52px 92px;align-items:center;gap:10px;padding:7px 8px;border-radius:12px;text-align:left;width:100%;transition:background .15s}
+	.bal-row[data-fv-tag]:hover{background:var(--lw-glass)}
+	.bal-name{font-weight:700;font-size:14px;color:var(--lw-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+	.bal-track{height:8px;border-radius:999px;background:var(--lw-track);overflow:hidden}
+	.bal-track span{display:block;height:100%;border-radius:999px;opacity:.85}
+	.bal-row b{font-size:14px;font-weight:800;color:var(--lw-ink);text-align:right;white-space:nowrap}
+	.bal-row b i{font-style:normal;font-size:12px;margin-left:3px}
+	.bal-row b i.up{color:var(--lw-done)}.bal-row b i.down{color:var(--lw-late)}
+	.bal-row small{font-size:12px;color:var(--fv-ink3);white-space:nowrap}
+	.bal-row.behind{background:var(--lw-late-bg,rgba(245,192,188,.18))}
+	.bal-row.behind small{color:var(--lw-late);font-weight:700}
+	@media (max-width:520px){.bal-row{grid-template-columns:10px 1fr 52px;row-gap:4px}.bal-track{grid-column:2/4;grid-row:2}.bal-row small{grid-column:2/4;grid-row:3}}
 	.fv-strip{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;margin-bottom:12px;scrollbar-width:none}
 	.fv-strip::-webkit-scrollbar{display:none}
 	.fv-day{flex:none;width:56px;padding:9px 0 8px;border-radius:18px;background:var(--lw-surface);border:1px solid var(--fv-line);display:flex;flex-direction:column;align-items:center;gap:1px;transition:transform .15s}
@@ -337,11 +359,90 @@
 		}).join('');
 	}
 
+	// ---- Balance: each area's share of what you did (done check-ins) vs what you planned ----
+	const BAL_KEY = 'lw_balance_days';
+	let balDays = 30;
+	try { const n = parseInt(localStorage.getItem(BAL_KEY), 10); if ([7, 30, 90].includes(n)) balDays = n; } catch (e) {}
+	const BAL_FALLBACK = ['#a5b4fc', '#f9a8d4', '#86efac', '#fcd34d', '#93c5fd', '#c4b5fd', '#fdba74', '#5eead4'];
+
+	// Top-level area of a tag (walk up the parents).
+	function topOf(id) {
+		let cur = id, seen = 0;
+		while (cur && TAGS_BY_ID[cur] && TAGS_BY_ID[cur].parent_id && seen++ < 20) cur = TAGS_BY_ID[cur].parent_id;
+		return TAGS_BY_ID[cur] ? cur : null;
+	}
+	// The areas a tile counts towards; a tile in two areas splits its credit.
+	function areasOf(raw, tile) {
+		const ids = (tile && tile.tags) || raw.tag_ids || [];
+		const tops = [...new Set(ids.map(topOf).filter(Boolean))];
+		return tops.length ? tops : ['__other__'];
+	}
+	// Done check-ins and planned occurrences per area for [from, to] (YYYY-MM-DD, inclusive).
+	function balanceWindow(from, to) {
+		const done = {}, planned = {};
+		const add = (map, areas, n = 1) => areas.forEach(a => { map[a] = (map[a] || 0) + n / areas.length; });
+		const days = [];
+		for (let d = parse(from); iso(d) <= to; d.setDate(d.getDate() + 1)) days.push(new Date(d));
+		Object.values(rawTiles || {}).forEach(raw => {
+			const tile = tiles.find(t => t.id === raw.id);
+			const areas = areasOf(raw, tile);
+			(raw.task_logs || []).forEach(l => {
+				const day = logDay(l);
+				if ((l.status === 'done' || l.status === 'completed') && day >= from && day <= to) add(done, areas);
+			});
+			const created = String(raw.created_at || '').slice(0, 10);
+			let n = 0;
+			days.forEach(d => { if ((!created || created <= iso(d)) && isTaskScheduledOnDate(raw, d)) n++; });
+			if (n) add(planned, areas, n);
+		});
+		return { done, planned };
+	}
+	const pct = (map, key) => { const tot = Object.values(map).reduce((s, v) => s + v, 0); return tot ? (map[key] || 0) / tot * 100 : 0; };
+
+	function renderBalance() {
+		const box = document.getElementById('fvBalance');
+		if (!box) return;
+		const today = parse(todayLocal());
+		const back = n => { const d = new Date(today); d.setDate(d.getDate() - n); return iso(d); };
+		const cur = balanceWindow(back(balDays - 1), iso(today));
+		const prev = balanceWindow(back(balDays * 2 - 1), back(balDays));
+		const keys = [...new Set([...Object.keys(cur.done), ...Object.keys(cur.planned)])];
+		const totalDone = Object.values(cur.done).reduce((s, v) => s + v, 0);
+		const prevTotal = Object.values(prev.done).reduce((s, v) => s + v, 0);
+		const chips = [7, 30, 90].map(n => `<button type="button" class="bal-chip ${n === balDays ? 'on' : ''}" data-bal-days="${n}">${esc(_t('{n} days', { n }))}</button>`).join('');
+		const head = `<h3>${esc(_t('Your balance'))} <span class="bal-chips">${chips}</span></h3>
+			<p class="bal-sub">${esc(_t('Share of what you did, by area'))}${totalDone ? ` · ${esc(_t('{n} check-ins', { n: Math.round(totalDone) }))}` : ''}</p>`;
+		if (!totalDone) { box.innerHTML = head + `<div class="fv-empty">${esc(_t('No check-ins in this period yet.'))}</div>`; return; }
+		const rows = keys.map((k, i) => ({
+			k,
+			name: k === '__other__' ? _t('Other') : TAGS_BY_ID[k].name,
+			color: (k !== '__other__' && window.tagColor && window.tagColor(k)) || (k === '__other__' ? '#cbd5e1' : BAL_FALLBACK[i % BAL_FALLBACK.length]),
+			did: pct(cur.done, k),
+			plan: pct(cur.planned, k),
+			was: prevTotal ? pct(prev.done, k) : null
+		})).sort((a, b) => b.did - a.did || b.plan - a.plan);
+		const r = v => Math.round(v);
+		const bar = rows.filter(x => x.did > 0).map(x => `<span style="width:${x.did}%;background:${x.color}" title="${esc(x.name)} ${r(x.did)}%"></span>`).join('');
+		const list = rows.map(x => {
+			const gap = x.plan - x.did;
+			const behind = x.plan >= 5 && gap >= 5;
+			const trend = x.was == null ? '' : x.did - x.was >= 3 ? '<i class="up">↑</i>' : x.was - x.did >= 3 ? '<i class="down">↓</i>' : '';
+			const open = x.k === '__other__' ? '' : ` data-fv-tag="${esc(x.k)}"`;
+			return `<button type="button" class="bal-row ${behind ? 'behind' : ''}"${open}>
+				<span class="fv-dot" style="background:${x.color}"></span>
+				<span class="bal-name" translate="no">${esc(x.name)}</span>
+				<span class="bal-track"><span style="width:${Math.min(100, x.did)}%;background:${x.color}"></span></span>
+				<b>${r(x.did)}%${trend}</b>
+				<small>${esc(_t('planned {p}%', { p: r(x.plan) }))}</small></button>`;
+		}).join('');
+		box.innerHTML = head + `<div class="bal-bar">${bar}</div><div class="bal-list">${list}</div>`;
+	}
+
 	function render(enter = false) {
 		if (!document.getElementById('focusView')) return;
 		if (busy) { pending = true; return; }
 		if (selDay && selDay === todayLocal()) selDay = null;
-		if (view === 'dashboard') { renderGarden(); return; }
+		if (view === 'dashboard') { renderBalance(); renderGarden(); return; }
 		renderStrip();
 		renderMain(enter);
 	}
@@ -508,6 +609,7 @@
 			</nav>
 			<section id="weekView" class="flex-1 hidden"></section>
 			<section id="dashView" class="flex-1 hidden">
+				<div class="fv-card fv-panel bal" id="fvBalance"></div>
 				<div class="fv-card fv-panel" id="fvGardenPanel">
 					<h3>${esc(_t('Your garden'))} <small>${esc(_t('health by area'))}</small></h3>
 					<div class="fv-garden" id="fvGarden"></div>
@@ -543,6 +645,14 @@
 			else if (d.fvAdd !== undefined) addNewTile();
 		});
 		document.getElementById('dashView').addEventListener('click', e => {
+			const chip = e.target.closest('[data-bal-days]');
+			if (chip) {
+				balDays = Number(chip.dataset.balDays);
+				try { localStorage.setItem(BAL_KEY, String(balDays)); } catch (err) {}
+				renderBalance();
+				window.track?.('balance_period', { days: balDays });
+				return;
+			}
 			const el = e.target.closest('[data-fv-tag]');
 			if (el && window.openTagList) window.openTagList(el.dataset.fvTag);
 		});
