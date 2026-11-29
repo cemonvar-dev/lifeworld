@@ -588,6 +588,8 @@ window.I18N_MESSAGES.nl = {
 	"Couldn't find anything useful for this one. Try a more specific name.": "Ik vond hier niets bruikbaars voor. Probeer een specifiekere naam.",
 	"The search didn't work this time. Try again.": "Het zoeken lukte deze keer niet. Probeer het opnieuw.",
 	"All tiles": "Alle tegels",
+	"Dashboard": "Overzicht",
+	"Tag your tiles to see how each area of your life is doing.": "Tag je tegels om te zien hoe het met elk deel van je leven gaat.",
 	"Overdue": "Achterstallig",
 	"Details": "Details",
 	"New tile": "Nieuwe tegel",

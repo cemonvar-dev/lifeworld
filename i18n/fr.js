@@ -588,6 +588,8 @@ window.I18N_MESSAGES.fr = {
 	"Couldn't find anything useful for this one. Try a more specific name.": "Je n’ai rien trouvé d’utile pour celle-ci. Essaie un nom plus précis.",
 	"The search didn't work this time. Try again.": "La recherche n’a pas fonctionné cette fois. Réessaie.",
 	"All tiles": "Toutes les tuiles",
+	"Dashboard": "Tableau de bord",
+	"Tag your tiles to see how each area of your life is doing.": "Ajoute des tags à tes tuiles pour voir comment va chaque domaine de ta vie.",
 	"Overdue": "En retard",
 	"Details": "Détails",
 	"New tile": "Nouvelle tuile",

@@ -588,6 +588,8 @@ window.I18N_MESSAGES.de = {
 	"Couldn't find anything useful for this one. Try a more specific name.": "Dazu habe ich nichts Hilfreiches gefunden. Versuch einen genaueren Namen.",
 	"The search didn't work this time. Try again.": "Die Suche hat diesmal nicht geklappt. Versuch es noch einmal.",
 	"All tiles": "Alle Kacheln",
+	"Dashboard": "Übersicht",
+	"Tag your tiles to see how each area of your life is doing.": "Verschlagworte deine Kacheln, um zu sehen, wie es jedem Lebensbereich geht.",
 	"Overdue": "Überfällig",
 	"Details": "Details",
 	"New tile": "Neue Kachel",

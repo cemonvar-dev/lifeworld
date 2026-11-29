@@ -588,6 +588,8 @@ window.I18N_MESSAGES.es = {
 	"Couldn't find anything useful for this one. Try a more specific name.": "No encontré nada útil para esta. Prueba con un nombre más concreto.",
 	"The search didn't work this time. Try again.": "La búsqueda no funcionó esta vez. Inténtalo de nuevo.",
 	"All tiles": "Todas las fichas",
+	"Dashboard": "Panel",
+	"Tag your tiles to see how each area of your life is doing.": "Etiqueta tus tarjetas para ver cómo va cada área de tu vida.",
 	"Overdue": "Atrasada",
 	"Details": "Detalles",
 	"New tile": "Nueva ficha",

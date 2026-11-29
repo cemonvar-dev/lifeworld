@@ -588,6 +588,8 @@ window.I18N_MESSAGES.tr = {
 	"Couldn't find anything useful for this one. Try a more specific name.": "Bunun için işe yarar bir şey bulamadım. Daha net bir ad dene.",
 	"The search didn't work this time. Try again.": "Arama bu sefer olmadı. Tekrar dene.",
 	"All tiles": "Tüm kartlar",
+	"Dashboard": "Pano",
+	"Tag your tiles to see how each area of your life is doing.": "Hayatının her alanının nasıl gittiğini görmek için kartlarını etiketle.",
 	"Overdue": "Gecikti",
 	"Details": "Ayrıntılar",
 	"New tile": "Yeni kart",

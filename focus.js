@@ -10,7 +10,7 @@
 	const SLOT_ICON = { morning: '🌅', afternoon: '☀️', evening: '🌇', night: '🌙' };
 	const FINISHED = ['completed', 'cancelled', 'failed'];
 	let view = 'today';
-	try { const v = localStorage.getItem(VIEW_KEY); view = v === 'tiles' || v === 'week' ? v : 'today'; } catch (e) {}
+	try { const v = localStorage.getItem(VIEW_KEY); view = v === 'tiles' || v === 'week' || v === 'dashboard' ? v : 'today'; } catch (e) {}
 	let selDay = null;      // 'YYYY-MM-DD' of the selected strip day; null = today
 	let busy = false;       // focus-card animation running: hold re-renders until it ends
 	let pending = false;
@@ -20,9 +20,13 @@
 	#viewTabs{display:flex;gap:4px;padding:4px;margin:0 auto 14px;width:max-content;max-width:100%;border-radius:999px;background:var(--lw-glass);border:1px solid var(--lw-line);box-shadow:0 4px 14px rgba(76,62,140,.06)}
 	#viewTabs button{height:36px;padding:0 16px;border-radius:999px;font-weight:700;font-size:14px;color:var(--lw-ink2);display:inline-flex;align-items:center;gap:6px;transition:all .15s}
 	#viewTabs button{white-space:nowrap}
-	@media (max-width:420px){#viewTabs button{padding:0 11px;font-size:13px;gap:4px}}
+	@media (max-width:420px){#viewTabs{gap:2px;padding:3px}#viewTabs button{padding:0 8px;font-size:12.5px;gap:3px}}
 	#viewTabs button.on{background:var(--lw-brand-bg);color:var(--lw-brand);box-shadow:inset 0 0 0 1px var(--lw-brand-line)}
-	#focusView{--fv-line:var(--lw-line);--fv-ink2:var(--lw-ink2);--fv-ink3:var(--lw-ink3)}
+	#focusView,#dashView{--fv-line:var(--lw-line);--fv-ink2:var(--lw-ink2);--fv-ink3:var(--lw-ink3)}
+	#focusView{width:100%;max-width:900px;margin:0 auto}
+	#dashView .fv-garden{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+	@media (max-width:480px){#dashView .fv-garden{grid-template-columns:repeat(2,minmax(0,1fr))}}
+	.fv-empty{color:var(--fv-ink3);font-size:14px;padding:8px 2px}
 	.fv-strip{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;margin-bottom:12px;scrollbar-width:none}
 	.fv-strip::-webkit-scrollbar{display:none}
 	.fv-day{flex:none;width:56px;padding:9px 0 8px;border-radius:18px;background:var(--lw-surface);border:1px solid var(--fv-line);display:flex;flex-direction:column;align-items:center;gap:1px;transition:transform .15s}
@@ -36,8 +40,7 @@
 	.fv-pips{display:flex;gap:3px;height:6px;margin-top:3px}
 	.fv-pips i{width:6px;height:6px;border-radius:50%;background:var(--lw-line)}
 	.fv-pips i.d{background:#a8dfc4}.fv-pips i.s{background:#f3d79c}.fv-pips i.m{background:#f5c0bc}
-	.fv-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start}
-	@media (max-width:900px){.fv-grid{grid-template-columns:1fr}}
+	.fv-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
 	.fv-hello{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px}
 	.fv-hello h1{font-size:clamp(24px,3vw,32px);font-weight:800;letter-spacing:-.02em;line-height:1.1;color:var(--lw-ink)}
 	.fv-hello p{margin-top:4px;color:var(--fv-ink2);font-size:14px}
@@ -199,16 +202,12 @@
 			</svg><span style="font-size:${Math.round(size * .42)}px">${tilePlant({ status: tile.taskStatus }, h).emoji}</span></div>`;
 	}
 
-	// Today's list: scheduled + overdue one-time tasks, most urgent first.
+	// Today's list: only what is scheduled for today (no overdue items from
+	// earlier days — those live in All tiles), by time of day, weakest first.
 	function todayItems() {
 		const { done, skipped, remaining } = getTodaySummary();
-		const ids = new Set(remaining.map(t => t.id));
-		tiles.forEach(t => {
-			if (!ids.has(t.id) && !isFinished(t) && t.status === 'noaction' && getNextDueLabel(t.id) === 'overdue') { remaining.push(t); ids.add(t.id); }
-		});
-		const late = t => getNextDueLabel(t.id) === 'overdue';
 		const slot = t => SLOT_ORDER[tileTimeOfDay(rawTiles[t.id])] ?? 9;
-		remaining.sort((a, b) => (late(b) - late(a)) || (slot(a) - slot(b)) || (a.health - b.health));
+		remaining.sort((a, b) => (slot(a) - slot(b)) || (a.health - b.health));
 		return { done, skipped, remaining };
 	}
 
@@ -328,9 +327,9 @@
 			if (!members.length) return null;
 			const avg = Math.round(members.reduce((s, t) => s + t.health, 0) / members.length);
 			return { tag, avg, n: members.length };
-		}).filter(Boolean).slice(0, 9);
-		const panel = document.getElementById('fvGardenPanel');
-		panel.style.display = cards.length ? '' : 'none';
+		}).filter(Boolean);
+		document.getElementById('fvGarden').innerHTML = cards.length ? '' : `<div class="fv-empty">${esc(_t('Tag your tiles to see how each area of your life is doing.'))}</div>`;
+		if (!cards.length) return;
 		document.getElementById('fvGarden').innerHTML = cards.map(({ tag, avg }) => {
 			const c = window.tagColor ? window.tagColor(tag.id) : '';
 			const fake = { tags: [tag.id], health: avg, taskStatus: 'in progress' };
@@ -343,9 +342,9 @@
 		if (!document.getElementById('focusView')) return;
 		if (busy) { pending = true; return; }
 		if (selDay && selDay === todayLocal()) selDay = null;
+		if (view === 'dashboard') { renderGarden(); return; }
 		renderStrip();
 		renderMain(enter);
-		renderGarden();
 	}
 
 	function toast(text, undo) {
@@ -479,17 +478,19 @@
 	}
 
 	function setView(v) {
-		view = ['tiles', 'week'].includes(v) ? v : 'today';
+		view = ['tiles', 'week', 'dashboard'].includes(v) ? v : 'today';
 		try { localStorage.setItem(VIEW_KEY, view); } catch (e) {}
 		const fv = document.getElementById('focusView');
 		const wk = document.getElementById('weekView');
+		const db = document.getElementById('dashView');
 		const gallery = document.getElementById('gallery');
 		if (!fv || !gallery) return;
 		fv.classList.toggle('hidden', view !== 'today');
 		wk.classList.toggle('hidden', view !== 'week');
+		db.classList.toggle('hidden', view !== 'dashboard');
 		gallery.closest('section').classList.toggle('hidden', view !== 'tiles');
 		document.querySelectorAll('#viewTabs [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
-		if (view === 'today') render();
+		if (view === 'today' || view === 'dashboard') render();
 		if (view === 'week') renderWeek();
 	}
 
@@ -501,11 +502,18 @@
 		document.head.appendChild(style);
 		gallerySection.insertAdjacentHTML('beforebegin', `
 			<nav id="viewTabs" aria-label="${esc(_t('View'))}">
+				<button type="button" data-view="dashboard">📊 <span>${esc(_t('Dashboard'))}</span></button>
 				<button type="button" data-view="today">☀️ <span>${esc(_t('Today'))}</span></button>
 				<button type="button" data-view="week">🗓️ <span>${esc(_t('Week'))}</span></button>
 				<button type="button" data-view="tiles">🪴 <span>${esc(_t('All tiles'))}</span></button>
 			</nav>
 			<section id="weekView" class="flex-1 hidden"></section>
+			<section id="dashView" class="flex-1 hidden">
+				<div class="fv-card fv-panel" id="fvGardenPanel">
+					<h3>${esc(_t('Your garden'))} <small>${esc(_t('health by area'))}</small></h3>
+					<div class="fv-garden" id="fvGarden"></div>
+				</div>
+			</section>
 			<section id="focusView" class="flex-1 hidden">
 				<div class="fv-strip" id="fvStrip"></div>
 				<div class="fv-grid">
@@ -516,10 +524,6 @@
 						<div class="fv-qhead" id="fvQHead"><h3 id="fvQTitle"></h3><small id="fvQCount"></small></div>
 						<div id="fvQueue"></div>
 					</div>
-					<aside class="fv-card fv-panel" id="fvGardenPanel">
-						<h3>${esc(_t('Your garden'))} <small>${esc(_t('health by area'))}</small></h3>
-						<div class="fv-garden" id="fvGarden"></div>
-					</aside>
 				</div>
 			</section>`);
 
@@ -539,6 +543,10 @@
 			else if (d.fvTag) { if (window.openTagList) window.openTagList(d.fvTag); }
 			else if (d.fvAdd !== undefined) addNewTile();
 		});
+		document.getElementById('dashView').addEventListener('click', e => {
+			const el = e.target.closest('[data-fv-tag]');
+			if (el && window.openTagList) window.openTagList(el.dataset.fvTag);
+		});
 		document.getElementById('weekView').addEventListener('click', async e => {
 			const el = e.target.closest('[data-wk-tick],[data-wk-shift],[data-fv-open],[data-day-open]');
 			if (!el) return;
@@ -551,6 +559,7 @@
 		// Searching only filters the tile grid, so typing switches to it.
 		document.getElementById('searchBox')?.addEventListener('input', e => { if (e.target.value.trim() && view !== 'tiles') setView('tiles'); });
 		window.addEventListener('i18n-change', () => {
+			document.querySelector('#viewTabs [data-view="dashboard"] span').textContent = _t('Dashboard');
 			document.querySelector('#viewTabs [data-view="today"] span').textContent = _t('Today');
 			document.querySelector('#viewTabs [data-view="week"] span').textContent = _t('Week');
 			document.querySelector('#viewTabs [data-view="tiles"] span').textContent = _t('All tiles');
@@ -559,7 +568,7 @@
 		setView(view);
 	}
 
-	window.refreshFocusView = () => { if (view === 'today') render(); else if (view === 'week') renderWeek(); };
+	window.refreshFocusView = () => { if (view === 'today' || view === 'dashboard') render(); else if (view === 'week') renderWeek(); };
 	window.setLwView = v => { if (v === 'today') selDay = null; setView(v); };
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 })();
