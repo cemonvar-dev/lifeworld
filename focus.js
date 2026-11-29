@@ -114,6 +114,8 @@
 	.fv-tick:hover{border-color:var(--lw-done-line);color:var(--lw-done-line)}
 	.fv-q.done .fv-tick{background:var(--lw-done-bg);border-color:var(--lw-done-line);color:var(--lw-done)}
 	.fv-q.skipped .fv-tick{background:var(--lw-skip-bg);border-color:var(--lw-skip-line);color:var(--lw-skip)}
+	.fv-qskip{height:34px;padding:0 10px;border-radius:11px;background:var(--lw-glass);box-shadow:inset 0 0 0 1px var(--fv-line);color:var(--fv-ink3);font-size:12.5px;font-weight:700;flex:none;transition:all .15s}
+	.fv-qskip:hover{background:var(--lw-skip-bg);color:var(--lw-skip);box-shadow:inset 0 0 0 1px var(--lw-skip-line)}
 	.fv-tag{display:inline-flex;align-items:center;gap:5px}
 	.fv-dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
 	.fv-panel{padding:18px}
@@ -142,7 +144,7 @@
 		.fv-q{gap:10px;padding:7px 10px 7px 7px;border-radius:15px;margin-bottom:6px}
 		.fv-q .ic{width:34px;height:34px;border-radius:11px;font-size:17px}
 		.fv-q .tx b{font-size:14.5px}.fv-q .tx small{font-size:12px}
-		.fv-tick{width:30px;height:30px;border-radius:10px}
+		.fv-tick{width:30px;height:30px;border-radius:10px}.fv-qskip{height:30px;padding:0 8px;border-radius:10px;font-size:12px}
 		.fv-calm{padding:28px 18px}.fv-calm .e{font-size:40px}.fv-calm h2{font-size:20px}
 	}
 	@media (prefers-reduced-motion:reduce){#focusView *{animation:none!important;transition:none!important}}
@@ -264,9 +266,10 @@
 		if (opts.late) bits.push(`<span class="fv-late">${esc(_t('Overdue'))}</span>`);
 		if (state === 'missed') bits.push(`<span class="fv-late">${esc(_t('Missed'))}</span>`);
 		const tick = opts.tick ? `<button type="button" class="fv-tick" data-fv-tick="${t.id}" aria-label="${esc(_t('Done'))}">${state === 'skipped' ? '⏭' : '✓'}</button>` : '';
+		const skip = opts.skip ? `<button type="button" class="fv-qskip" data-fv-skip="${t.id}">${esc(_t('Skip'))}</button>` : '';
 		return `<div class="fv-q ${state === 'done' ? 'done' : state === 'skipped' ? 'skipped' : ''}" style="${tint(t)}" data-fv-open="${t.id}">
 			<div class="ic">${healthIcon(t)}</div>
-			<div class="tx"><b translate="no">${esc(t.name)}</b><small>${bits.join(' · ') || esc(freqLabel(raw))}</small></div>${tick}</div>`;
+			<div class="tx"><b translate="no">${esc(t.name)}</b><small>${bits.join(' · ') || esc(freqLabel(raw))}</small></div>${skip}${tick}</div>`;
 	}
 
 	function renderMain(enter) {
@@ -309,7 +312,7 @@
 					<button type="button" class="fv-big done" style="flex:none" data-fv-add>＋ ${esc(_t('New tile'))}</button></div>`;
 			}
 			const rest = remaining.slice(1);
-			queueHtml = rest.map(t => queueRow(t, '', { tick: true, late: getNextDueLabel(t.id) === 'overdue' })).join('')
+			queueHtml = rest.map(t => queueRow(t, '', { tick: true, skip: true, late: getNextDueLabel(t.id) === 'overdue' })).join('')
 				+ done.map(t => queueRow(t, 'done', { tick: true })).join('')
 				+ skipped.map(t => queueRow(t, 'skipped', { tick: true })).join('');
 			title = f ? _t('After that') : _t('Handled today');
@@ -636,7 +639,7 @@
 			if (!el) return;
 			const d = el.dataset;
 			if (d.fvDone) completeFocus(d.fvDone);
-			else if (d.fvSkip) logFromQueue(d.fvSkip, 'skipped');
+			else if (d.fvSkip) { e.stopPropagation(); logFromQueue(d.fvSkip, 'skipped'); }
 			else if (d.fvTick) { e.stopPropagation(); logFromQueue(d.fvTick, statusOf(d.fvTick) === 'skipped' ? 'skipped' : 'done'); }
 			else if (d.fvOpen) openTilePopup(d.fvOpen);
 			else if (d.day) { selDay = d.day === todayLocal() ? null : d.day; render(true); }
