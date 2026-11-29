@@ -167,13 +167,15 @@
 	.wk-items{display:flex;flex-direction:column;gap:6px}
 	.wk-chip{display:flex;align-items:center;gap:7px;padding:8px 9px;border-radius:13px;background:var(--a-bg,var(--lw-brand-bg));border:1px solid var(--a-line,var(--lw-line));font-size:12.5px;font-weight:600;color:var(--lw-ink);cursor:pointer;min-width:0;transition:transform .15s}
 	.wk-chip:hover{transform:translateY(-1px)}
-	.wk-chip span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+	.wk-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+	.wk-sk{flex:none;width:22px;height:22px;margin:-3px -3px -3px 0;border-radius:7px;display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--lw-ink3);opacity:.6;transition:all .15s}
+	.wk-sk:hover{opacity:1;background:var(--lw-skip-bg);color:var(--lw-skip)}
 	.wk-k{width:17px;height:17px;border-radius:6px;border:2px solid var(--a,#b7aef0);flex:none;display:grid;place-items:center;font-size:10px;font-weight:800;color:var(--lw-surface);background:var(--lw-surface);padding:0}
 	button.wk-k:hover{background:var(--lw-done-bg);border-color:#8fd6b4}
 	.wk-chip.done .wk-k{background:var(--a,#8fd6b4);border-color:var(--a,#8fd6b4)}
 	.wk-chip.skipped .wk-k{background:var(--lw-skip-bg);border-color:var(--lw-skip-line);color:var(--lw-skip)}
 	.wk-chip.done,.wk-chip.skipped{opacity:.65}
-	.wk-chip.done span:last-child,.wk-chip.skipped span:last-child{text-decoration:line-through}
+	.wk-chip.done .wk-nm,.wk-chip.skipped .wk-nm{text-decoration:line-through}
 	.wk-chip.missed{background:var(--lw-surface);border-style:dashed;border-color:var(--lw-late-line)}
 	.wk-free{font-size:12.5px;color:var(--lw-ink3);padding:4px}
 	@media (max-width:700px){
@@ -556,8 +558,10 @@
 			const { done, skipped, remaining } = getTodaySummary(isToday ? undefined : day);
 			if (!future) { total += done.length + skipped.length + remaining.length; handled += done.length + skipped.length; }
 			const chip = (t, state) => {
-				const tick = isToday && (state === 'open' || state === 'done') ? `<button type="button" class="wk-k" data-wk-tick="${t.id}" aria-label="${esc(_t('Done'))}">${state === 'done' ? '✓' : ''}</button>` : `<span class="wk-k">${state === 'done' ? '✓' : state === 'skipped' ? '–' : ''}</span>`;
-				return `<div class="wk-chip ${state}" style="${tint(t)}" data-fv-open="${t.id}" title="${esc(t.name)}">${tick}<span translate="no">${esc(t.name)}</span></div>`;
+				const mark = state === 'done' ? '✓' : state === 'skipped' ? '–' : '';
+				const tick = isToday ? `<button type="button" class="wk-k" data-wk-tick="${t.id}" aria-label="${esc(_t('Done'))}">${mark}</button>` : `<span class="wk-k">${mark}</span>`;
+				const skip = isToday && state === 'open' ? `<button type="button" class="wk-sk" data-wk-skip="${t.id}" title="${esc(_t('Skip'))}" aria-label="${esc(_t('Skip'))}">⏭</button>` : '';
+				return `<div class="wk-chip ${state}" style="${tint(t)}" data-fv-open="${t.id}" title="${esc(t.name)}">${tick}<span class="wk-nm" translate="no">${esc(t.name)}</span>${skip}</div>`;
 			};
 			const slot = t => SLOT_ORDER[tileTimeOfDay(rawTiles[t.id])] ?? 9;
 			const items = remaining.sort((a, b) => slot(a) - slot(b)).map(t => chip(t, future || isToday ? 'open' : 'missed'))
@@ -659,10 +663,11 @@
 			if (el && window.openTagList) window.openTagList(el.dataset.fvTag);
 		});
 		document.getElementById('weekView').addEventListener('click', async e => {
-			const el = e.target.closest('[data-wk-tick],[data-wk-shift],[data-fv-open],[data-day-open]');
+			const el = e.target.closest('[data-wk-tick],[data-wk-skip],[data-wk-shift],[data-fv-open],[data-day-open]');
 			if (!el) return;
 			const d = el.dataset;
-			if (d.wkTick) { e.stopPropagation(); await logFromQueue(d.wkTick, 'done'); }
+			if (d.wkTick) { e.stopPropagation(); await logFromQueue(d.wkTick, statusOf(d.wkTick) === 'skipped' ? 'skipped' : 'done'); }
+			else if (d.wkSkip) { e.stopPropagation(); await logFromQueue(d.wkSkip, 'skipped'); }
 			else if (d.wkShift !== undefined) { weekOffset = d.wkShift === '0' ? 0 : weekOffset + Number(d.wkShift); renderWeek(); }
 			else if (d.fvOpen) openTilePopup(d.fvOpen);
 			else if (d.dayOpen) { selDay = d.dayOpen === todayLocal() ? null : d.dayOpen; setView('today'); }   // a day heading opens it in Today
