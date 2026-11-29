@@ -26,7 +26,7 @@
 	#dashView .fv-garden{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 	@media (max-width:480px){#dashView .fv-garden{grid-template-columns:repeat(2,minmax(0,1fr))}}
 	.fv-empty{color:var(--fv-ink3);font-size:14px;padding:8px 2px}
-	#dashView{display:flex;flex-direction:column;gap:16px}
+	#dashView:not(.hidden){display:flex;flex-direction:column;gap:16px}
 	.bal h3{flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:2px}
 	.bal-sub{font-size:12.5px;color:var(--fv-ink3);margin-bottom:12px}
 	.bal-chips{display:inline-flex;gap:4px}
