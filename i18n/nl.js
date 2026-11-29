@@ -637,5 +637,13 @@ window.I18N_MESSAGES.nl = {
 	"Light, or the softer low-light Dusk.": "Licht, of het zachtere, gedempte Schemer.",
 	"Light": "Licht",
 	"Dusk": "Schemer",
-	"Match device": "Zoals apparaat"
+	"Match device": "Zoals apparaat",
+	"Routines": "Routines",
+	"Routines all done": "Routines klaar",
+	"One-time tasks all done": "Eenmalige taken klaar",
+	"Nothing here": "Niets hier",
+	"No one-time tasks on this day.": "Geen eenmalige taken op deze dag.",
+	"No routines on this day.": "Geen routines op deze dag.",
+	"Show all": "Alles tonen",
+	"{n} more to go under All.": "Nog {n} onder Alles."
 };

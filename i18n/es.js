@@ -637,5 +637,13 @@ window.I18N_MESSAGES.es = {
 	"Light, or the softer low-light Dusk.": "Claro, o el más suave y tenue Atardecer.",
 	"Light": "Claro",
 	"Dusk": "Atardecer",
-	"Match device": "Como el dispositivo"
+	"Match device": "Como el dispositivo",
+	"Routines": "Rutinas",
+	"Routines all done": "Rutinas completadas",
+	"One-time tasks all done": "Tareas únicas completadas",
+	"Nothing here": "Nada por aquí",
+	"No one-time tasks on this day.": "No hay tareas únicas este día.",
+	"No routines on this day.": "No hay rutinas este día.",
+	"Show all": "Mostrar todo",
+	"{n} more to go under All.": "Quedan {n} más en Todo."
 };

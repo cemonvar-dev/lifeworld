@@ -637,5 +637,13 @@ window.I18N_MESSAGES.it = {
 	"Light, or the softer low-light Dusk.": "Chiaro, o il più morbido e soffuso Crepuscolo.",
 	"Light": "Chiaro",
 	"Dusk": "Crepuscolo",
-	"Match device": "Come il dispositivo"
+	"Match device": "Come il dispositivo",
+	"Routines": "Routine",
+	"Routines all done": "Routine completate",
+	"One-time tasks all done": "Attività singole completate",
+	"Nothing here": "Niente qui",
+	"No one-time tasks on this day.": "Nessuna attività singola in questo giorno.",
+	"No routines on this day.": "Nessuna routine in questo giorno.",
+	"Show all": "Mostra tutto",
+	"{n} more to go under All.": "Altre {n} in Tutti."
 };

@@ -637,5 +637,13 @@ window.I18N_MESSAGES.tr = {
 	"Light, or the softer low-light Dusk.": "Açık ya da daha yumuşak, loş Alacakaranlık.",
 	"Light": "Açık",
 	"Dusk": "Alacakaranlık",
-	"Match device": "Cihaza uy"
+	"Match device": "Cihaza uy",
+	"Routines": "Rutinler",
+	"Routines all done": "Rutinler tamam",
+	"One-time tasks all done": "Tek seferlik işler tamam",
+	"Nothing here": "Burada bir şey yok",
+	"No one-time tasks on this day.": "Bu gün tek seferlik iş yok.",
+	"No routines on this day.": "Bu gün rutin yok.",
+	"Show all": "Tümünü göster",
+	"{n} more to go under All.": "Tümü altında {n} iş daha var."
 };

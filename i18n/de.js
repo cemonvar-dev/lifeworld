@@ -637,5 +637,13 @@ window.I18N_MESSAGES.de = {
 	"Light, or the softer low-light Dusk.": "Hell oder das sanftere, gedämpfte Dämmerung.",
 	"Light": "Hell",
 	"Dusk": "Dämmerung",
-	"Match device": "Wie Gerät"
+	"Match device": "Wie Gerät",
+	"Routines": "Routinen",
+	"Routines all done": "Routinen erledigt",
+	"One-time tasks all done": "Einmalige Aufgaben erledigt",
+	"Nothing here": "Nichts hier",
+	"No one-time tasks on this day.": "Keine einmaligen Aufgaben an diesem Tag.",
+	"No routines on this day.": "Keine Routinen an diesem Tag.",
+	"Show all": "Alle anzeigen",
+	"{n} more to go under All.": "Unter Alle warten noch {n}."
 };

@@ -14,6 +14,13 @@
 	let busy = false;       // focus-card animation running: hold re-renders until it ends
 	let pending = false;
 	let toastTimer = null;
+	const KIND_KEY = 'lw_today_kind';
+	let kind = 'all';       // Today filter: 'all' | 'routine' | 'once'
+	try { const k = localStorage.getItem(KIND_KEY); if (['routine', 'once'].includes(k)) kind = k; } catch (e) {}
+	const isOnce = t => (rawTiles[t.id] || {}).frequency_mode === 'once';
+	const ofKind = (t, k = kind) => k === 'all' || isOnce(t) === (k === 'once');
+	// Narrow a day summary to the chosen kind.
+	const byKind = s => ({ done: s.done.filter(t => ofKind(t)), skipped: s.skipped.filter(t => ofKind(t)), remaining: s.remaining.filter(t => ofKind(t)) });
 
 	const css = `
 	#viewTabs{display:flex;gap:4px;padding:4px;margin:0 auto 14px;width:max-content;max-width:100%;border-radius:999px;background:var(--lw-glass);border:1px solid var(--lw-line);box-shadow:0 4px 14px rgba(76,62,140,.06)}
@@ -99,6 +106,11 @@
 	.fv-calm h2{margin-top:8px;font-size:24px;font-weight:800;color:var(--lw-ink)}
 	.fv-calm p{margin-top:6px;color:var(--fv-ink2)}
 	.fv-calm button{margin-top:14px}
+	.fv-kinds{display:flex;gap:4px;padding:3px;margin:0 0 12px;width:max-content;max-width:100%;border-radius:999px;background:var(--lw-glass);box-shadow:inset 0 0 0 1px var(--fv-line)}
+	.fv-kinds button{height:30px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:700;color:var(--fv-ink2);white-space:nowrap;transition:all .15s}
+	.fv-kinds button i{font-style:normal;font-weight:600;color:var(--fv-ink3);margin-left:5px}
+	.fv-kinds button.on{background:var(--lw-surface);color:var(--lw-brand);box-shadow:inset 0 0 0 1px var(--lw-brand-line),0 2px 6px rgba(76,62,140,.08)}
+	.fv-kinds button.on i{color:var(--lw-brand)}
 	.fv-qhead{display:flex;justify-content:space-between;align-items:baseline;margin:24px 4px 10px}
 	.fv-qhead h3{font-size:17px;font-weight:800;color:var(--lw-ink)}
 	.fv-qhead small{color:var(--fv-ink3);font-weight:700}
@@ -283,8 +295,15 @@
 		let focusHtml = '', queueHtml = '', title = '', count = '';
 		let total = 0, handled = 0;
 
+		const all = isToday ? todayItems() : getTodaySummary(day);
+		renderKinds(all);
+		const allTotal = all.done.length + all.skipped.length + all.remaining.length;
+		const kindDone = { routine: _t('Routines all done'), once: _t('One-time tasks all done') }[kind];
+		const showAll = `<button type="button" class="fv-big soft" style="flex:none" data-fv-kind="all">${esc(_t('Show all'))}</button>`;
+		const emptyKind = `<div class="fv-card fv-calm"><div class="e">🗂️</div><h2>${esc(_t('Nothing here'))}</h2><p>${esc(kind === 'once' ? _t('No one-time tasks on this day.') : _t('No routines on this day.'))}</p>${showAll}</div>`;
+
 		if (isToday) {
-			const { done, skipped, remaining } = todayItems();
+			const { done, skipped, remaining } = byKind(all);
 			total = done.length + skipped.length + remaining.length;
 			handled = done.length + skipped.length;
 			document.getElementById('fvHi').textContent = (hr < 12 ? _t('Good morning') : hr < 18 ? _t('Good afternoon') : _t('Good evening')) + ' 👋';
@@ -307,8 +326,12 @@
 					</div>
 					<div class="fv-meta"><span>🔁 ${esc(freqLabel(raw))}</span><span>${healthIcon(f)} ${esc(_t(f.healthLabel || ''))}</span>${late ? `<span class="fv-late">⏰ ${esc(_t('Overdue'))}</span>` : ''}</div>
 				</div>`;
+			} else if (total && kindDone) {
+				focusHtml = `<div class="fv-card fv-calm"><div class="e">🌳</div><h2>${esc(kindDone)}</h2><p>${esc(all.remaining.length ? _t('{n} more to go under All.', { n: all.remaining.length }) : _t('Your garden thanks you. Rest well.'))}</p>${all.remaining.length ? showAll : ''}</div>`;
 			} else if (total) {
 				focusHtml = `<div class="fv-card fv-calm"><div class="e">🌳</div><h2>${esc(_t('All done for today'))}</h2><p>${esc(_t('Your garden thanks you. Rest well.'))} 🌙</p></div>`;
+			} else if (allTotal) {
+				focusHtml = emptyKind;
 			} else {
 				focusHtml = `<div class="fv-card fv-calm"><div class="e">☁️</div><h2>${esc(_t('Nothing planned today'))}</h2><p>${esc(_t('Enjoy the quiet, or add something new.'))}</p>
 					<button type="button" class="fv-big done" style="flex:none" data-fv-add>＋ ${esc(_t('New tile'))}</button></div>`;
@@ -320,12 +343,12 @@
 			title = f ? _t('After that') : _t('Handled today');
 			count = rest.length + done.length + skipped.length;
 		} else {
-			const { done, skipped, remaining } = getTodaySummary(day);
+			const { done, skipped, remaining } = byKind(all);
 			total = done.length + skipped.length + remaining.length;
 			handled = done.length + skipped.length;
 			document.getElementById('fvHi').textContent = longDate;
 			document.getElementById('fvSub').textContent = future ? _t('{n} planned', { n: remaining.length }) : _t('{n} of {total} done that day', { n: handled, total });
-			focusHtml = `<div class="fv-card fv-calm" style="padding:28px 24px"><div class="e">${future ? '📅' : '🗓️'}</div>
+			focusHtml = !total && allTotal ? emptyKind : `<div class="fv-card fv-calm" style="padding:28px 24px"><div class="e">${future ? '📅' : '🗓️'}</div>
 				<h2>${esc(future ? _t('Planned') : _t('Looking back'))}</h2><p>${esc(future ? _t('Open a tile to change its plan.') : _t('Open a tile to add or fix a log for that day.'))}</p>
 				<button type="button" class="fv-big soft" style="flex:none" data-day="${todayStr}">← ${esc(_t('Back to today'))}</button></div>`;
 			queueHtml = remaining.map(t => queueRow(t, future ? '' : 'missed')).join('')
@@ -341,6 +364,18 @@
 		document.getElementById('fvQCount').textContent = count ? String(count) : '';
 		document.getElementById('fvQueue').innerHTML = queueHtml;
 		document.getElementById('fvQHead').style.display = queueHtml ? '' : 'none';
+	}
+
+	// All · Routines · One-time switch. Shown only when the day mixes both kinds
+	// (or a filter is on, so it can always be turned off again).
+	function renderKinds(s) {
+		const box = document.getElementById('fvKinds');
+		const list = [...s.done, ...s.skipped, ...s.remaining];
+		const once = list.filter(isOnce).length, routine = list.length - once;
+		if (kind === 'all' && (!once || !routine)) { box.innerHTML = ''; box.style.display = 'none'; return; }
+		const b = (k, label, n) => `<button type="button" class="${kind === k ? 'on' : ''}" data-fv-kind="${k}" aria-pressed="${kind === k}">${esc(label)}<i>${n}</i></button>`;
+		box.style.display = '';
+		box.innerHTML = b('all', _t('All'), list.length) + b('routine', _t('Routines'), routine) + b('once', _t('One-time'), once);
 	}
 
 	// Health per top-level tag (including its sub-tags), tap opens that tag as a list.
@@ -627,6 +662,7 @@
 					<div>
 						<div class="fv-hello"><div><h1 id="fvHi"></h1><p id="fvSub"></p></div>
 							<div class="fv-bar"><div class="t"><div class="f" id="fvFill"></div></div><small id="fvBarTxt"></small></div></div>
+						<div class="fv-kinds" id="fvKinds" role="group" aria-label="${esc(_t('View'))}"></div>
 						<div id="fvFocus"></div>
 						<div class="fv-qhead" id="fvQHead"><h3 id="fvQTitle"></h3><small id="fvQCount"></small></div>
 						<div id="fvQueue"></div>
@@ -639,10 +675,16 @@
 			if (b) { setView(b.dataset.view); window.track?.('view_switched', { view: b.dataset.view }); }
 		});
 		document.getElementById('focusView').addEventListener('click', e => {
-			const el = e.target.closest('[data-fv-done],[data-fv-skip],[data-fv-tick],[data-fv-open],[data-day],[data-fv-tag],[data-fv-add]');
+			const el = e.target.closest('[data-fv-kind],[data-fv-done],[data-fv-skip],[data-fv-tick],[data-fv-open],[data-day],[data-fv-tag],[data-fv-add]');
 			if (!el) return;
 			const d = el.dataset;
-			if (d.fvDone) completeFocus(d.fvDone);
+			if (d.fvKind) {
+				kind = d.fvKind;
+				try { localStorage.setItem(KIND_KEY, kind); } catch (err) {}
+				render(true);
+				window.track?.('today_kind', { kind });
+			}
+			else if (d.fvDone) completeFocus(d.fvDone);
 			else if (d.fvSkip) { e.stopPropagation(); logFromQueue(d.fvSkip, 'skipped'); }
 			else if (d.fvTick) { e.stopPropagation(); logFromQueue(d.fvTick, statusOf(d.fvTick) === 'skipped' ? 'skipped' : 'done'); }
 			else if (d.fvOpen) openTilePopup(d.fvOpen);
