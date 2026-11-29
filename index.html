@@ -60,15 +60,29 @@
         </div>
         <p class="fine">Free to start · Your tiles are private to your account · Delete everything anytime</p>
 
-        <div class="shots">
-          <div class="frame desk">
-            <div class="bar" aria-hidden="true"><i></i><i></i><i></i></div>
-            <img src="styling/home/app-desktop.png" width="1280" height="860"
-                 alt="Fiblia's Today view: a date strip, the Morning walk card marked as needing attention, the rest of today's list, and a garden of six life areas with health rings." />
+        <div class="stage" role="img" aria-label="Fiblia's Today view: the Morning walk card needs attention, the coach suggests making it smaller, and the garden shows how each area is doing.">
+          <div class="ui-card ui-next" aria-hidden="true">
+            <span class="ui-pill">⏰ Needs you · Health</span>
+            <div class="ui-next-row">
+              <div class="ui-ring" style="--p:28;--c:#f2b8b3">🍂</div>
+              <div>
+                <b class="ui-next-t">Morning walk</b>
+                <p>It has slipped for 5 days. Even 10 minutes around the block counts today.</p>
+              </div>
+            </div>
+            <div class="ui-actions"><span class="ui-done">✓ Done</span><span class="ui-btn">Skip</span><span class="ui-btn">···</span></div>
+            <div class="ui-meta"><span>🔁 Daily</span><span>🍂 Wilting</span><span class="late">⏰ 5 days late</span></div>
           </div>
-          <div class="frame phone">
-            <img src="styling/home/app-mobile.png" width="390" height="800"
-                 alt="Fiblia's Today view on a phone." />
+          <div class="ui-card ui-coach-mini" aria-hidden="true">
+            <div class="ui-coach-h"><span class="ui-face">✨</span><b>Coach</b></div>
+            <p>Morning walk has been quiet for 5 days. Want to make it <b>3× a week</b> instead?</p>
+            <div class="ui-chips"><span>Yes, 3× a week</span><span>Not now</span></div>
+          </div>
+          <div class="ui-card ui-garden-mini" aria-hidden="true">
+            <div class="ui-gm"><div class="ui-ring sm" style="--p:82;--c:#7fd1ae">🌿</div><small>Health</small></div>
+            <div class="ui-gm"><div class="ui-ring sm" style="--p:66;--c:#93aef0">💼</div><small>Work</small></div>
+            <div class="ui-gm"><div class="ui-ring sm" style="--p:38;--c:#f0a3bd">💬</div><small>People</small></div>
+            <div class="ui-gm"><div class="ui-ring sm" style="--p:90;--c:#7fcfc3">🌳</div><small>Money</small></div>
           </div>
         </div>
       </div>
@@ -94,8 +108,18 @@
               <li>A week board when you want the bigger picture</li>
             </ul>
           </div>
-          <div class="idea-visual hide-sm">
-            <div class="frame phone"><img src="styling/home/app-mobile.png" width="390" height="800" loading="lazy" alt="The Up next card for Morning walk with Done and Skip buttons." /></div>
+          <div class="idea-visual">
+            <div class="ui-card ui-today" role="img" aria-label="Today's list: a date strip, 1 of 4 done, Morning walk up next and more items waiting.">
+              <div class="ui-strip" aria-hidden="true">
+                <span><small>Fri</small>27</span><span><small>Sat</small>28</span><span class="on"><small>Today</small>29</span><span><small>Mon</small>30</span><span><small>Tue</small>1</span>
+              </div>
+              <div class="ui-hello" aria-hidden="true"><b>Good afternoon 👋</b><small>1 of 4 done</small></div>
+              <div class="ui-progress" aria-hidden="true"><i style="width:25%"></i></div>
+              <div class="ui-row up" aria-hidden="true"><span class="ui-ic" style="background:var(--done-bg)">🚶</span><div><b>Morning walk</b><small>Up next · Health</small></div><span class="ui-go">Done</span></div>
+              <div class="ui-row" aria-hidden="true"><span class="ui-ic" style="background:var(--brand-bg)">🗣️</span><div><b>Spanish, 15 min</b><small>Evening · Learning</small></div><span class="ui-box"></span></div>
+              <div class="ui-row" aria-hidden="true"><span class="ui-ic" style="background:var(--pink-bg)">📞</span><div><b>Call mom</b><small>Evening · People</small></div><span class="ui-box"></span></div>
+              <div class="ui-row done" aria-hidden="true"><span class="ui-ic" style="background:var(--done-bg)">💊</span><div><b>Vitamins &amp; water</b><small>Morning · Health</small></div><span class="ui-box on">✓</span></div>
+            </div>
           </div>
         </div>
 
@@ -143,7 +167,16 @@
             </ul>
           </div>
           <div class="idea-visual">
-            <div class="frame phone"><img src="styling/home/app-coach.png" width="390" height="800" loading="lazy" alt="The coach chat noticing that Morning walk has been quiet for five days, with suggested replies." /></div>
+            <div class="ui-card ui-chat" role="img" aria-label="A coach conversation: asked what matters most today, the coach suggests a short walk first and offers to move Spanish to tomorrow.">
+              <div class="ui-coach-h" aria-hidden="true"><span class="ui-face">✨</span><div><b>Coach</b><small>Knows your tiles &amp; week</small></div></div>
+              <div class="ui-msgs" aria-hidden="true">
+                <div class="ui-msg me">What's most important today?</div>
+                <div class="ui-msg bot">Start with a <b>10-minute walk</b>. It's been quiet for 5 days and your Health area is starting to wilt 🍂. You've kept <b>Vitamins</b> going 6 days straight 🌳, nice.</div>
+                <div class="ui-msg bot">Your evening looks full. Move <b>Spanish</b> to tomorrow?</div>
+              </div>
+              <div class="ui-chips" aria-hidden="true"><span>Move it</span><span>Keep it today</span><span>Plan my weekend</span></div>
+              <div class="ui-input" aria-hidden="true"><span>Message…</span><i>🎙️</i></div>
+            </div>
           </div>
         </div>
       </div>

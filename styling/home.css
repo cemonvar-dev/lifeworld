@@ -63,17 +63,90 @@ h1,h2,h3{line-height:1.15;margin:0;letter-spacing:-.01em}
 .cta-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:30px}
 .fine{margin:16px 0 0;color:var(--ink3);font-size:14px;font-weight:600}
 
-.shots{position:relative;margin:52px auto 0;max-width:1060px}
-.frame{background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);overflow:hidden}
-.frame .bar{display:flex;gap:6px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--soft)}
-.frame .bar i{width:11px;height:11px;border-radius:50%;background:var(--track)}
-.frame.phone{border-radius:34px;padding:8px;background:var(--surface)}
-.frame.phone img{border-radius:27px}
-.shots .phone{position:absolute;width:24%;right:-3%;bottom:-8%}
-@media (max-width:760px){
-  .shots .desk{display:none}
-  .shots .phone{position:static;width:min(320px,86%);margin:0 auto}
+/* ---------- Drawn UI pieces (HTML/CSS, so they stay sharp at any size) ---------- */
+.ui-card{background:var(--surface);border:1px solid var(--line);border-radius:26px;box-shadow:var(--shadow);text-align:left}
+.ui-ring{--p:60;--c:var(--brand);width:76px;height:76px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:32px;
+  background:radial-gradient(circle at center,#fff 0 64%,transparent 65%),conic-gradient(var(--c) calc(var(--p)*1%),var(--track) 0)}
+.ui-ring.sm{width:52px;height:52px;font-size:22px}
+.ui-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ui-chips span{padding:8px 14px;border-radius:999px;border:1px solid var(--brand-line);color:var(--brand);font-weight:800;font-size:14px;background:var(--surface)}
+.ui-coach-h{display:flex;align-items:center;gap:12px}
+.ui-coach-h b{font-weight:900;font-size:17px;display:block}
+.ui-coach-h small{color:var(--ink3);font-weight:700;font-size:13px}
+.ui-face{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--brand-bg);font-size:19px;flex:none}
+
+/* Hero stage: Up next card, with the coach and garden floating beside it */
+.stage{position:relative;max-width:1100px;margin:56px auto 0;padding:30px 0 40px}
+.ui-next{width:min(560px,100%);margin:0 auto;padding:28px;background:linear-gradient(160deg,#eefaf4,#fff 70%);border-color:var(--done-line)}
+.ui-pill{display:inline-block;padding:6px 12px;border-radius:999px;background:#fff;border:1px solid var(--done-line);font-weight:900;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.ui-next-row{display:flex;gap:20px;align-items:center;margin:20px 0 22px}
+.ui-next-t{display:block;font-size:30px;font-weight:900;line-height:1.1}
+.ui-next-row p{margin:8px 0 0;color:var(--ink2);font-size:16px}
+.ui-actions{display:flex;gap:10px}
+.ui-actions span{padding:14px 18px;border-radius:18px;font-weight:900;font-size:16px;text-align:center;background:#fff;border:1px solid var(--line);color:var(--ink2)}
+.ui-actions .ui-done{flex:1;color:var(--done);border:2px solid var(--done-line)}
+.ui-meta{display:flex;flex-wrap:wrap;gap:16px;margin-top:16px;color:var(--ink2);font-weight:700;font-size:14px}
+.ui-meta .late{color:#cf5b55}
+.ui-coach-mini{position:absolute;right:0;top:0;width:270px;padding:18px;transform:rotate(1.5deg)}
+.ui-coach-mini p{margin:12px 0 14px;font-size:15px;color:var(--ink);background:var(--brand-bg);padding:12px 14px;border-radius:18px 18px 18px 6px}
+.ui-garden-mini{position:absolute;left:0;bottom:24px;display:flex;gap:14px;padding:16px 18px;transform:rotate(-1.5deg)}
+.ui-gm{text-align:center}
+.ui-gm .ui-ring{margin:0 auto}
+.ui-gm small{display:block;margin-top:6px;font-weight:800;font-size:12.5px;color:var(--ink2)}
+@media (max-width:1120px){
+  .stage{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:560px;padding:0}
+  .ui-next{grid-column:1/-1}
+  .ui-coach-mini,.ui-garden-mini{position:static;transform:none;width:auto}
+  .ui-garden-mini{display:grid;grid-template-columns:1fr 1fr;align-content:center;gap:12px}
 }
+@media (max-width:600px){
+  .stage{grid-template-columns:1fr}
+  .ui-garden-mini{display:flex;justify-content:space-around}
+}
+@media (max-width:480px){
+  .ui-next{padding:20px}
+  .ui-next-row{gap:14px}
+  .ui-next-row .ui-ring{width:60px;height:60px;font-size:26px}
+  .ui-next-t{font-size:24px}
+  .ui-actions span{padding:12px 14px}
+  .ui-garden-mini{gap:6px;padding:14px 10px}
+  .ui-garden-mini .ui-ring.sm{width:46px;height:46px;font-size:19px}
+}
+
+/* Idea 1: today's list */
+.ui-today{width:min(420px,100%);padding:20px}
+.ui-strip{display:flex;gap:8px;margin-bottom:18px}
+.ui-strip span{flex:1;text-align:center;padding:8px 0;border-radius:16px;border:1px solid var(--line);font-weight:900;font-size:19px;line-height:1.2}
+.ui-strip small{display:block;font-size:11px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em}
+.ui-strip .on{border:2px solid var(--brand-line);background:var(--brand-bg);color:var(--brand)}
+.ui-strip .on small{color:var(--brand)}
+.ui-hello{display:flex;justify-content:space-between;align-items:baseline}
+.ui-hello b{font-size:20px;font-weight:900}
+.ui-hello small{color:var(--ink3);font-weight:800}
+.ui-progress{height:8px;border-radius:999px;background:var(--track);margin:10px 0 16px;overflow:hidden}
+.ui-progress i{display:block;height:100%;background:#7fd1ae;border-radius:inherit}
+.ui-row{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:18px;margin-top:8px}
+.ui-row > div{flex:1;min-width:0}
+.ui-row b{display:block;font-weight:800;font-size:15.5px}
+.ui-row small{color:var(--ink3);font-weight:700;font-size:13px}
+.ui-row.up{border-color:var(--done-line);background:#f3fbf7}
+.ui-row.done{opacity:.55}
+.ui-row.done b{text-decoration:line-through}
+.ui-ic{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-size:20px;flex:none}
+.ui-box{width:28px;height:28px;border-radius:9px;border:2px solid var(--line-2,#e0dbd1);flex:none;display:grid;place-items:center;font-size:14px;font-weight:900}
+.ui-box.on{background:var(--done-bg);border-color:var(--done-line);color:var(--done)}
+.ui-go{padding:8px 14px;border-radius:999px;border:2px solid var(--done-line);color:var(--done);font-weight:900;font-size:14px;background:#fff}
+
+/* Idea 3: coach conversation */
+.ui-chat{width:min(420px,100%);overflow:hidden}
+.ui-chat .ui-coach-h{padding:16px 18px;background:var(--brand-bg)}
+.ui-msgs{display:flex;flex-direction:column;gap:10px;padding:18px}
+.ui-msg{max-width:86%;padding:12px 15px;font-size:15px;line-height:1.5}
+.ui-msg.bot{background:var(--soft);border:1px solid var(--line);border-radius:18px 18px 18px 6px}
+.ui-msg.me{align-self:flex-end;background:var(--brand-bg);color:var(--ink);border-radius:18px 18px 6px 18px;font-weight:700}
+.ui-chat .ui-chips{padding:0 18px 16px}
+.ui-input{display:flex;justify-content:space-between;align-items:center;margin:0 18px 18px;padding:12px 16px;border-radius:999px;background:var(--soft);border:1px solid var(--line);color:var(--ink3);font-weight:700}
+.ui-input i{font-style:normal}
 
 /* ---------- Sections ---------- */
 section.block{padding:84px 0}
@@ -92,7 +165,6 @@ section.block{padding:84px 0}
 .ticks li{display:flex;gap:10px;align-items:flex-start;font-weight:700}
 .ticks li::before{content:"✓";flex:none;width:24px;height:24px;border-radius:50%;background:var(--done-bg);color:var(--done);display:grid;place-items:center;font-size:13px;font-weight:900;margin-top:1px}
 .idea-visual{display:flex;justify-content:center}
-.idea-visual .phone{width:min(330px,100%)}
 @media (max-width:860px){
   .idea{grid-template-columns:1fr;gap:32px}
   .idea.flip .idea-text{order:0}
@@ -160,5 +232,3 @@ footer a:hover{color:var(--brand)}
 
 @media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} .btn{transition:none} }
 
-/* the hero already shows this phone shot on small screens */
-@media (max-width:760px){ .hide-sm{display:none} }
