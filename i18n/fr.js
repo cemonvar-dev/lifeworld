@@ -645,5 +645,10 @@ window.I18N_MESSAGES.fr = {
 	"No one-time tasks on this day.": "Aucune tâche ponctuelle ce jour-là.",
 	"No routines on this day.": "Aucune routine ce jour-là.",
 	"Show all": "Tout afficher",
-	"{n} more to go under All.": "Encore {n} dans Tout."
+	"{n} more to go under All.": "Encore {n} dans Tout.",
+	"Your life tree": "Ton arbre de vie",
+	"Skipped & missed": "Passées et manquées",
+	"Each leaf is a check-in you did · {n} leaves": "Chaque feuille est une action faite · {n} feuilles",
+	"Check something off and your tree starts growing.": "Coche quelque chose et ton arbre commence à pousser.",
+	"Tap a leaf to see what it was, or a branch to open that area.": "Touche une feuille pour voir ce que c'était, ou une branche pour ouvrir ce domaine."
 };

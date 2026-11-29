@@ -645,5 +645,10 @@ window.I18N_MESSAGES.tr = {
 	"No one-time tasks on this day.": "Bu gün tek seferlik iş yok.",
 	"No routines on this day.": "Bu gün rutin yok.",
 	"Show all": "Tümünü göster",
-	"{n} more to go under All.": "Tümü altında {n} iş daha var."
+	"{n} more to go under All.": "Tümü altında {n} iş daha var.",
+	"Your life tree": "Hayat ağacın",
+	"Skipped & missed": "Atlanan ve kaçırılan",
+	"Each leaf is a check-in you did · {n} leaves": "Her yaprak yaptığın bir iş · {n} yaprak",
+	"Check something off and your tree starts growing.": "Bir işi tamamla, ağacın büyümeye başlasın.",
+	"Tap a leaf to see what it was, or a branch to open that area.": "Ne olduğunu görmek için bir yaprağa, o alanı açmak için bir dala dokun."
 };
