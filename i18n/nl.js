@@ -650,5 +650,7 @@ window.I18N_MESSAGES.nl = {
 	"Skipped & missed": "Overgeslagen & gemist",
 	"Each leaf is a check-in you did · {n} leaves": "Elk blad is iets wat je deed · {n} bladeren",
 	"Check something off and your tree starts growing.": "Vink iets af en je boom begint te groeien.",
-	"Tap a leaf to see what it was, or a branch to open that area.": "Tik op een blad om te zien wat het was, of op een tak om dat gebied te openen."
+	"Tap a leaf to see what it was, or a branch to open that area.": "Tik op een blad om te zien wat het was, of op een tak om dat gebied te openen.",
+	"Month": "Maand",
+	"This month": "Deze maand"
 };

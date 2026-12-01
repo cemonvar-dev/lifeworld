@@ -650,5 +650,7 @@ window.I18N_MESSAGES.es = {
 	"Skipped & missed": "Saltadas y perdidas",
 	"Each leaf is a check-in you did · {n} leaves": "Cada hoja es algo que hiciste · {n} hojas",
 	"Check something off and your tree starts growing.": "Completa algo y tu árbol empezará a crecer.",
-	"Tap a leaf to see what it was, or a branch to open that area.": "Toca una hoja para ver qué fue, o una rama para abrir esa área."
+	"Tap a leaf to see what it was, or a branch to open that area.": "Toca una hoja para ver qué fue, o una rama para abrir esa área.",
+	"Month": "Mes",
+	"This month": "Este mes"
 };

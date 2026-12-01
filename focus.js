@@ -27,6 +27,7 @@
 	#viewTabs button{height:36px;padding:0 16px;border-radius:999px;font-weight:700;font-size:14px;color:var(--lw-ink2);display:inline-flex;align-items:center;gap:6px;transition:all .15s}
 	#viewTabs button{white-space:nowrap}
 	@media (max-width:420px){#viewTabs{gap:2px;padding:3px}#viewTabs button{padding:0 8px;font-size:12.5px;gap:3px}}
+	@media (max-width:480px){#viewTabs{overflow-x:auto;scrollbar-width:none}#viewTabs button{padding:0 5px;font-size:12px;gap:2px}}
 	#viewTabs button.on{background:var(--lw-brand-bg);color:var(--lw-brand);box-shadow:inset 0 0 0 1px var(--lw-brand-line)}
 	#focusView,#dashView{--fv-line:var(--lw-line);--fv-ink2:var(--lw-ink2);--fv-ink3:var(--lw-ink3)}
 	#focusView{width:100%;max-width:900px;margin:0 auto}
@@ -198,6 +199,36 @@
 		.wk-col.past{opacity:.85}
 		.wk-items{flex:1;flex-direction:row;flex-wrap:wrap;min-width:0}
 		.wk-chip{max-width:100%}
+	}
+	.mo-board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+	.mo-dow{font-size:12px;font-weight:800;color:var(--lw-ink3);text-align:center;padding:0 0 2px}
+	.mo-cell{background:var(--lw-glass);border:1px solid var(--lw-line);border-radius:16px;padding:7px 6px;min-height:112px;min-width:0;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:border-color .15s}
+	.mo-cell:hover{border-color:var(--lw-brand-line)}
+	.mo-cell.blank{background:none;border:none;cursor:default}
+	.mo-cell.now{background:var(--lw-surface);border-color:var(--lw-brand-line);box-shadow:0 0 0 3px var(--lw-brand-bg)}
+	.mo-cell.past{opacity:.85}
+	.mo-cell h4{display:flex;justify-content:space-between;align-items:center;margin:0 2px 2px;font-size:13px;font-weight:800;color:var(--lw-ink2)}
+	.mo-cell.now h4{color:var(--lw-brand)}
+	.mo-cell h4 small{font-size:11px;font-weight:700;color:var(--lw-ink3)}
+	.mo-chip{display:flex;align-items:center;gap:5px;padding:3px 6px;border-radius:8px;background:var(--a-bg,var(--lw-brand-bg));border:1px solid var(--a-line,var(--lw-line));font-size:11.5px;font-weight:600;color:var(--lw-ink);min-width:0}
+	.mo-chip .wk-k{width:12px;height:12px;border-radius:4px;border-width:1.5px;font-size:8px}
+	.mo-chip.done .wk-k{background:var(--a,#8fd6b4);border-color:var(--a,#8fd6b4)}
+	.mo-chip.skipped .wk-k{background:var(--lw-skip-bg);border-color:var(--lw-skip-line);color:var(--lw-skip)}
+	.mo-chip.done,.mo-chip.skipped{opacity:.65}
+	.mo-chip.done .wk-nm,.mo-chip.skipped .wk-nm{text-decoration:line-through}
+	.mo-chip.missed{background:var(--lw-surface);border-style:dashed;border-color:var(--lw-late-line)}
+	.mo-more{font-size:11px;font-weight:700;color:var(--lw-ink3);padding:0 4px}
+	.mo-dots{display:none}
+	@media (max-width:700px){
+		.mo-board{gap:4px}
+		.mo-cell{min-height:58px;padding:5px 3px;border-radius:12px;align-items:center}
+		.mo-cell h4{margin:0;justify-content:center}.mo-cell h4 small{display:none}
+		.mo-chip,.mo-more{display:none}
+		.mo-dots{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;max-width:100%}
+		.mo-dots i{width:7px;height:7px;border-radius:50%;background:var(--a,var(--lw-brand-line))}
+		.mo-dots i.open{background:var(--lw-surface);box-shadow:inset 0 0 0 1.5px var(--a,var(--lw-brand-line))}
+		.mo-dots i.missed{background:var(--lw-surface);box-shadow:inset 0 0 0 1.5px var(--lw-late-line)}
+		.mo-dots i.skipped{background:var(--lw-skip-line)}
 	}`;
 
 	const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -384,6 +415,7 @@
 		try { localStorage.setItem(KIND_KEY, kind); } catch (err) {}
 		window.track?.('today_kind', { kind, view });
 		if (view === 'week') renderWeek();
+		else if (view === 'month') renderMonth();
 		else if (view === 'tiles') { if (typeof applyFilters === 'function') applyFilters(); }
 		else render(true);
 	}
@@ -636,21 +668,76 @@
 		renderKinds([...seen.values()], 'wkKinds');
 	}
 
+	// ---- Month board: a calendar grid (dots only on phones) ----
+	let monthOffset = 0;   // 0 = this month, -1 = last month, …
+	function renderMonth() {
+		const box = document.getElementById('monthView');
+		if (!box) return;
+		const today = new Date(); today.setHours(0, 0, 0, 0);
+		const todayStr = iso(today);
+		const first = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
+		const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+		const lead = (first.getDay() + 6) % 7;   // Monday first
+		const MAX = 3;
+		let total = 0, handled = 0;
+		const cells = [], seen = new Map();
+		for (let i = 0; i < lead; i++) cells.push('<div class="mo-cell blank"></div>');
+		for (let n = 1; n <= days; n++) {
+			const d = new Date(first.getFullYear(), first.getMonth(), n);
+			const day = iso(d);
+			const isToday = day === todayStr, future = day > todayStr;
+			const daySum = getTodaySummary(isToday ? undefined : day);
+			[...daySum.done, ...daySum.skipped, ...daySum.remaining].forEach(t => seen.set(t.id, t));
+			const { done, skipped, remaining } = byKind(daySum);
+			if (!future) { total += done.length + skipped.length + remaining.length; handled += done.length + skipped.length; }
+			const slot = t => SLOT_ORDER[tileTimeOfDay(rawTiles[t.id])] ?? 9;
+			const open = future || isToday ? 'open' : 'missed';
+			const list = remaining.sort((a, b) => slot(a) - slot(b)).map(t => [t, open])
+				.concat(done.map(t => [t, 'done']), skipped.map(t => [t, 'skipped']));
+			const mark = st => st === 'done' ? '✓' : st === 'skipped' ? '–' : '';
+			const chips = list.slice(0, MAX).map(([t, st]) => `<div class="mo-chip ${st}" style="${tint(t)}" data-fv-open="${t.id}" title="${esc(t.name)}"><span class="wk-k">${mark(st)}</span><span class="wk-nm" translate="no">${esc(t.name)}</span></div>`).join('');
+			const more = list.length > MAX ? `<div class="mo-more">${esc(_t('+{n} more', { n: list.length - MAX }))}</div>` : '';
+			const dots = list.length ? `<div class="mo-dots">${list.slice(0, 6).map(([t, st]) => `<i class="${st}" style="${tint(t)}"></i>`).join('')}</div>` : '';
+			const cnt = list.length ? `<small>${done.length + skipped.length}/${list.length}</small>` : '';
+			cells.push(`<div class="mo-cell ${isToday ? 'now' : ''} ${day < todayStr ? 'past' : ''}" data-day-open="${day}"><h4><span>${n}</span>${cnt}</h4>${chips}${more}${dots}</div>`);
+		}
+		const mon = new Date(2024, 0, 1);   // a Monday, for weekday names
+		const dows = Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(1 + i); return `<div class="mo-dow">${esc(d.toLocaleDateString(undefined, { weekday: 'short' }))}</div>`; }).join('');
+		const name = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+		box.innerHTML = `
+			<div class="wk-head">
+				<div><h1>${esc(monthOffset === 0 ? _t('This month') : name)}</h1>
+					<p>${esc(name)}${total ? ` · ${esc(_t('{n} of {total} done', { n: handled, total }))}` : ''}</p></div>
+				<div class="wk-nav">
+					<button type="button" data-mo-shift="-1" aria-label="${esc(_t('Previous month'))}">‹</button>
+					${monthOffset ? `<button type="button" data-mo-shift="0" class="txt">${esc(_t('This month'))}</button>` : ''}
+					<button type="button" data-mo-shift="1" aria-label="${esc(_t('Next month'))}">›</button>
+				</div>
+			</div>
+			<div class="fv-kinds" id="moKinds" role="group" aria-label="${esc(_t('View'))}"></div>
+			<div class="wk-legend"><span><i class="d"></i>${esc(_t('Done'))}</span><span><i class="s"></i>${esc(_t('Skipped'))}</span><span><i class="m"></i>${esc(_t('Missed'))}</span><span><i></i>${esc(_t('Planned'))}</span></div>
+			<div class="mo-board">${dows}${cells.join('')}</div>`;
+		renderKinds([...seen.values()], 'moKinds');
+	}
+
 	function setView(v) {
-		view = ['tiles', 'week', 'dashboard'].includes(v) ? v : 'today';
+		view = ['tiles', 'week', 'month', 'dashboard'].includes(v) ? v : 'today';
 		try { localStorage.setItem(VIEW_KEY, view); } catch (e) {}
 		const fv = document.getElementById('focusView');
 		const wk = document.getElementById('weekView');
+		const mo = document.getElementById('monthView');
 		const db = document.getElementById('dashView');
 		const gallery = document.getElementById('gallery');
 		if (!fv || !gallery) return;
 		fv.classList.toggle('hidden', view !== 'today');
 		wk.classList.toggle('hidden', view !== 'week');
+		mo.classList.toggle('hidden', view !== 'month');
 		db.classList.toggle('hidden', view !== 'dashboard');
 		gallery.closest('section').classList.toggle('hidden', view !== 'tiles');
 		document.querySelectorAll('#viewTabs [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
 		if (view === 'today' || view === 'dashboard') render();
 		if (view === 'week') renderWeek();
+		if (view === 'month') renderMonth();
 		if (view === 'tiles' && typeof applyFilters === 'function') applyFilters();
 	}
 
@@ -667,9 +754,11 @@
 				<button type="button" data-view="dashboard">📊 <span>${esc(_t('Dashboard'))}</span></button>
 				<button type="button" data-view="today">☀️ <span>${esc(_t('Today'))}</span></button>
 				<button type="button" data-view="week">🗓️ <span>${esc(_t('Week'))}</span></button>
+				<button type="button" data-view="month">📆 <span>${esc(_t('Month'))}</span></button>
 				<button type="button" data-view="tiles">🪴 <span>${esc(_t('All tiles'))}</span></button>
 			</nav>
 			<section id="weekView" class="flex-1 hidden"></section>
+			<section id="monthView" class="flex-1 hidden"></section>
 			<section id="dashView" class="flex-1 hidden">
 				<div class="fv-card fv-panel hidden" id="ltPanel"></div><!-- life tree: parked for now, remove "hidden" to bring it back -->
 
@@ -732,19 +821,29 @@
 			else if (d.fvOpen) openTilePopup(d.fvOpen);
 			else if (d.dayOpen) { selDay = d.dayOpen === todayLocal() ? null : d.dayOpen; setView('today'); }   // a day heading opens it in Today
 		});
+		document.getElementById('monthView').addEventListener('click', e => {
+			const el = e.target.closest('[data-fv-kind],[data-mo-shift],[data-fv-open],[data-day-open]');
+			if (!el || el.classList.contains('blank')) return;
+			const d = el.dataset;
+			if (d.fvKind) setKind(d.fvKind);
+			else if (d.moShift !== undefined) { monthOffset = d.moShift === '0' ? 0 : monthOffset + Number(d.moShift); renderMonth(); }
+			else if (d.fvOpen) openTilePopup(d.fvOpen);
+			else if (d.dayOpen) { selDay = d.dayOpen === todayLocal() ? null : d.dayOpen; setView('today'); }   // a day opens it in Today
+		});
 		// Searching only filters the tile grid, so typing switches to it.
 		document.getElementById('searchBox')?.addEventListener('input', e => { if (e.target.value.trim() && view !== 'tiles') setView('tiles'); });
 		window.addEventListener('i18n-change', () => {
 			document.querySelector('#viewTabs [data-view="dashboard"] span').textContent = _t('Dashboard');
 			document.querySelector('#viewTabs [data-view="today"] span').textContent = _t('Today');
 			document.querySelector('#viewTabs [data-view="week"] span').textContent = _t('Week');
+			document.querySelector('#viewTabs [data-view="month"] span').textContent = _t('Month');
 			document.querySelector('#viewTabs [data-view="tiles"] span').textContent = _t('All tiles');
 			window.refreshFocusView();
 		});
 		setView(view);
 	}
 
-	window.refreshFocusView = () => { if (view === 'today' || view === 'dashboard') render(); else if (view === 'week') renderWeek(); };
+	window.refreshFocusView = () => { if (view === 'today' || view === 'dashboard') render(); else if (view === 'week') renderWeek(); else if (view === 'month') renderMonth(); };
 	window.setLwView = v => { if (v === 'today') selDay = null; setView(v); };
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 })();

@@ -650,5 +650,7 @@ window.I18N_MESSAGES.tr = {
 	"Skipped & missed": "Atlanan ve kaçırılan",
 	"Each leaf is a check-in you did · {n} leaves": "Her yaprak yaptığın bir iş · {n} yaprak",
 	"Check something off and your tree starts growing.": "Bir işi tamamla, ağacın büyümeye başlasın.",
-	"Tap a leaf to see what it was, or a branch to open that area.": "Ne olduğunu görmek için bir yaprağa, o alanı açmak için bir dala dokun."
+	"Tap a leaf to see what it was, or a branch to open that area.": "Ne olduğunu görmek için bir yaprağa, o alanı açmak için bir dala dokun.",
+	"Month": "Ay",
+	"This month": "Bu ay"
 };
