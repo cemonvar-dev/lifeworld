@@ -652,5 +652,9 @@ window.I18N_MESSAGES.tr = {
 	"Check something off and your tree starts growing.": "Bir işi tamamla, ağacın büyümeye başlasın.",
 	"Tap a leaf to see what it was, or a branch to open that area.": "Ne olduğunu görmek için bir yaprağa, o alanı açmak için bir dala dokun.",
 	"Month": "Ay",
-	"This month": "Bu ay"
+	"This month": "Bu ay",
+	"Routines follow their schedule. Open the tile to change it.": "Rutinler kendi takvimine göre gelir. Değiştirmek için kartı aç.",
+	"Already handled on that day.": "O gün zaten işlendi.",
+	"Can't move to a past day.": "Geçmiş bir güne taşınamaz.",
+	"Moved to {date}": "{date} gününe taşındı"
 };

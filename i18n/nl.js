@@ -652,5 +652,9 @@ window.I18N_MESSAGES.nl = {
 	"Check something off and your tree starts growing.": "Vink iets af en je boom begint te groeien.",
 	"Tap a leaf to see what it was, or a branch to open that area.": "Tik op een blad om te zien wat het was, of op een tak om dat gebied te openen.",
 	"Month": "Maand",
-	"This month": "Deze maand"
+	"This month": "Deze maand",
+	"Routines follow their schedule. Open the tile to change it.": "Routines volgen hun schema. Open de tegel om het te wijzigen.",
+	"Already handled on that day.": "Die dag al afgehandeld.",
+	"Can't move to a past day.": "Kan niet naar een voorbije dag worden verplaatst.",
+	"Moved to {date}": "Verplaatst naar {date}"
 };

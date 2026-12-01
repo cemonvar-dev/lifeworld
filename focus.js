@@ -648,7 +648,7 @@
 			const slot = t => SLOT_ORDER[tileTimeOfDay(rawTiles[t.id])] ?? 9;
 			const items = remaining.sort((a, b) => slot(a) - slot(b)).map(t => chip(t, future || isToday ? 'open' : 'missed'))
 				.concat(done.map(t => chip(t, 'done')), skipped.map(t => chip(t, 'skipped')));
-			cols.push(`<div class="wk-col ${isToday ? 'now' : ''} ${day < todayStr ? 'past' : ''}">
+			cols.push(`<div class="wk-col ${isToday ? 'now' : ''} ${day < todayStr ? 'past' : ''}" data-drop-day="${day}">
 				<h4 data-day-open="${day}"><span>${esc(d.toLocaleDateString(undefined, { weekday: 'short' }))}</span><b>${d.getDate()}</b></h4>
 				<div class="wk-items">${items.join('') || `<div class="wk-free">${esc(_t('Free day'))} ☁️</div>`}</div></div>`);
 		}
@@ -699,7 +699,7 @@
 			const more = list.length > MAX ? `<div class="mo-more">${esc(_t('+{n} more', { n: list.length - MAX }))}</div>` : '';
 			const dots = list.length ? `<div class="mo-dots">${list.slice(0, 6).map(([t, st]) => `<i class="${st}" style="${tint(t)}"></i>`).join('')}</div>` : '';
 			const cnt = list.length ? `<small>${done.length + skipped.length}/${list.length}</small>` : '';
-			cells.push(`<div class="mo-cell ${isToday ? 'now' : ''} ${day < todayStr ? 'past' : ''}" data-day-open="${day}"><h4><span>${n}</span>${cnt}</h4>${chips}${more}${dots}</div>`);
+			cells.push(`<div class="mo-cell ${isToday ? 'now' : ''} ${day < todayStr ? 'past' : ''}" data-day-open="${day}" data-drop-day="${day}"><h4><span>${n}</span>${cnt}</h4>${chips}${more}${dots}</div>`);
 		}
 		const mon = new Date(2024, 0, 1);   // a Monday, for weekday names
 		const dows = Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(1 + i); return `<div class="mo-dow">${esc(d.toLocaleDateString(undefined, { weekday: 'short' }))}</div>`; }).join('');

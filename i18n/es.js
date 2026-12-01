@@ -652,5 +652,9 @@ window.I18N_MESSAGES.es = {
 	"Check something off and your tree starts growing.": "Completa algo y tu árbol empezará a crecer.",
 	"Tap a leaf to see what it was, or a branch to open that area.": "Toca una hoja para ver qué fue, o una rama para abrir esa área.",
 	"Month": "Mes",
-	"This month": "Este mes"
+	"This month": "Este mes",
+	"Routines follow their schedule. Open the tile to change it.": "Las rutinas siguen su horario. Abre la tarjeta para cambiarlo.",
+	"Already handled on that day.": "Ya resuelto ese día.",
+	"Can't move to a past day.": "No se puede mover a un día pasado.",
+	"Moved to {date}": "Movido a {date}"
 };
