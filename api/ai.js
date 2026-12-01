@@ -502,17 +502,34 @@ function sanitizeInterests(list, max = MAX_INTERESTS) {
 }
 
 async function handlePicks(req, res, apiKey, user, body) {
-	const interests = sanitizeInterests(body.interests);
-	if (!interests.length) return res.status(400).json({ error: 'interests required' });
-	const dislikes = (Array.isArray(body.dislikes) ? body.dislikes : []).filter(d => typeof d === 'string').map(d => d.trim().slice(0, 80)).filter(Boolean).slice(-20);
+	if (!sanitizeInterests(body.interests).length) return res.status(400).json({ error: 'interests required' });
 	const { timezone, country, today } = locationFields(body);
-	const memory = await getMemory(user.id);
-	const place = userPlace(memory, timezone);
-	const isPremium = !!user.app_metadata?.premium;
-	const quota = await consumeQuota(await featureQuotaId('picks', user.id), isPremium ? PICKS_DAILY_LIMIT * 3 : PICKS_DAILY_LIMIT);
+	const quota = await consumePicksQuota(user.id, !!user.app_metadata?.premium);
 	if (!quota) return res.status(500).json({ error: 'Could not verify your usage quota.' });
 	if (!quota.allowed) return res.status(429).json({ error: 'You already got fresh picks today. Try again tomorrow.', code: 'picks_limit' });
-	const lang = LANGUAGE_NAMES[body.language] || 'English';
+	try {
+		const picks = await generatePicks(apiKey, { userId: user.id, interests: body.interests, dislikes: body.dislikes, timezone, country, today, language: body.language });
+		return res.status(200).json({ picks });
+	} catch (err) {
+		console.error('Picks error:', err);
+		return res.status(500).json({ error: 'Internal server error' });
+	}
+}
+
+// Picks quota: shared by the app's own refresh and the weekly cron (api/picks-cron.js).
+export async function consumePicksQuota(userId, isPremium) {
+	return consumeQuota(await featureQuotaId('picks', userId), isPremium ? PICKS_DAILY_LIMIT * 3 : PICKS_DAILY_LIMIT);
+}
+
+// One web search over all interests -> [{interest,title,detail,when,date,url,task}].
+// Throws if the search fails. Used by mode 'picks' and by the weekly cron.
+export async function generatePicks(apiKey, { userId, interests: rawInterests, dislikes: rawDislikes, timezone, country, today, language }) {
+	const interests = sanitizeInterests(rawInterests);
+	if (!interests.length) return [];
+	const dislikes = (Array.isArray(rawDislikes) ? rawDislikes : []).filter(d => typeof d === 'string').map(d => d.trim().slice(0, 80)).filter(Boolean).slice(-20);
+	const memory = await getMemory(userId);
+	const place = userPlace(memory, timezone);
+	const lang = LANGUAGE_NAMES[language] || 'English';
 	const weekday = new Date(today + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
 	const instructions = `You find personal "picks" for a user of a life-planning app: concrete things they could do in the next 10 days, based on what they enjoy.
 Today is ${weekday} ${today}. They live${place ? ` in or near ${place}` : ' near the location given'}.
@@ -524,23 +541,17 @@ Give 5 or 6 picks. Prefer real, dated, local things you found in the results, ea
 Write in ${lang}, warm and brief, like a friend who knows their taste.
 Each pick: "interest" (exactly one of their interest labels), "title" (max 8 words), "detail" (one sentence, max 25 words: what it is and why it suits them), "when" (short, e.g. "Sat 21 Nov, 20:00" or "Any weekend"), "date" (YYYY-MM-DD of the best day to do it, or ""), "url", and "task" (a short to-do title to add to their planner, e.g. "Get tickets for Dune 3").
 Reply with JSON only, no prose and no markdown: {"picks":[{"interest":"...","title":"...","detail":"...","when":"...","date":"","url":"https://...","task":"..."}]}`;
-	try {
-		const out = await webSearchJson(apiKey, instructions, { place, timezone, country }, { contextSize: 'medium', maxTokens: 2000 });
-		const labels = new Map(interests.map(i => [i.label.toLowerCase(), i.label]));
-		const picks = (out && Array.isArray(out.picks) ? out.picks : []).slice(0, 8).map(p => ({
-			interest: labels.get(String(p?.interest || '').toLowerCase()) || '',
-			title: String(p?.title || '').trim().slice(0, 80),
-			detail: String(p?.detail || '').trim().slice(0, 240),
-			when: String(p?.when || '').trim().slice(0, 60),
-			date: typeof p?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.date) && p.date >= today ? p.date : '',
-			url: cleanUrl(p?.url),
-			task: String(p?.task || p?.title || '').trim().slice(0, 120)
-		})).filter(p => p.title);
-		return res.status(200).json({ picks });
-	} catch (err) {
-		console.error('Picks error:', err);
-		return res.status(500).json({ error: 'Internal server error' });
-	}
+	const out = await webSearchJson(apiKey, instructions, { place, timezone, country }, { contextSize: 'medium', maxTokens: 2000 });
+	const labels = new Map(interests.map(i => [i.label.toLowerCase(), i.label]));
+	return (out && Array.isArray(out.picks) ? out.picks : []).slice(0, 8).map(p => ({
+		interest: labels.get(String(p?.interest || '').toLowerCase()) || '',
+		title: String(p?.title || '').trim().slice(0, 80),
+		detail: String(p?.detail || '').trim().slice(0, 240),
+		when: String(p?.when || '').trim().slice(0, 60),
+		date: typeof p?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.date) && p.date >= today ? p.date : '',
+		url: cleanUrl(p?.url),
+		task: String(p?.task || p?.title || '').trim().slice(0, 120)
+	})).filter(p => p.title);
 }
 
 // The coach saves what the user enjoys, so weekly picks can follow their taste.

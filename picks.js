@@ -36,9 +36,20 @@
 		return loading;
 	}
 
+	// Where this device is, kept with the picks so the server cron (api/picks-cron.js)
+	// can search locally for this user.
+	function deviceCtx() {
+		const region = (navigator.language || '').split('-')[1];
+		const ctx = { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+		if (region && /^[A-Z]{2}$/.test(region)) ctx.country = region;
+		return ctx;
+	}
+	const sameCtx = (a, b) => !!a && a.timezone === b.timezone && a.country === b.country;
+
 	async function save(patch) {
 		if (!row) return false;
 		Object.assign(row, patch);
+		row.picks = { ...(row.picks || {}), ctx: deviceCtx() };
 		const { error } = await supa.from('user_interests').upsert({
 			user_id: currentUserId, interests: row.interests || [], dislikes: row.dislikes || [], picks: row.picks || null, updated_at: new Date().toISOString()
 		});
@@ -67,7 +78,7 @@
 		try {
 			const { data: { session } } = await supa.auth.getSession();
 			if (!session) return result;
-			const region = (navigator.language || '').split('-')[1];
+			const ctx = deviceCtx();
 			const response = await fetch(`${API_BASE}/api/ai`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
@@ -76,8 +87,8 @@
 					interests: interests(),
 					dislikes: (row.dislikes || []).slice(-20),
 					language: i18n.lang,
-					timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-					country: region && /^[A-Z]{2}$/.test(region) ? region : undefined,
+					timezone: ctx.timezone,
+					country: ctx.country,
 					today: todayLocal()
 				})
 			});
@@ -99,8 +110,18 @@
 		return result;
 	}
 
-	async function maybeRefresh() {
-		if (!(await load())) return;
+	// force: re-read the row, so picks the server cron stored meanwhile show up
+	// (and a stale copy here can't overwrite them on the next save).
+	async function maybeRefresh(force) {
+		if (refreshing || !(await load(force))) return;
+		const p = row.picks;
+		if (p && p.by === 'cron' && !p.seen && !p.announced && items().some(i => i.status === 'new')) {
+			p.announced = true;
+			save({ picks: p });
+			announce(items().length);
+		} else if (interests().length && !sameCtx(p && p.ctx, deviceCtx())) {
+			save({}); // record this device's timezone for the cron
+		}
 		if (needsRefresh()) refresh(false);
 	}
 
@@ -371,7 +392,7 @@
 		for (let i = 0; i < 80 && !currentUserId; i++) await new Promise(r => setTimeout(r, 250));
 		if (!currentUserId) return;
 		await maybeRefresh();
-		document.addEventListener('visibilitychange', () => { if (!document.hidden) maybeRefresh(); });
+		document.addEventListener('visibilitychange', () => { if (!document.hidden) maybeRefresh(true); });
 		document.getElementById('aiPicksBtn')?.addEventListener('click', () => { window.track?.('picks_chip'); showInChat(); });
 	}
 
