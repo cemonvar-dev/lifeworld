@@ -128,6 +128,8 @@
 	.fv-q .tx b{display:block;font-weight:700;color:var(--lw-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 	.fv-q .tx small{font-size:12.5px;color:var(--fv-ink3)}
 	.fv-q.done,.fv-q.skipped{opacity:.6}
+	.fv-slot{font-size:12px;font-weight:800;color:var(--fv-ink3);margin:14px 6px 6px}
+	.fv-slot:first-child{margin-top:0}
 	.fv-q.done .tx b,.fv-q.skipped .tx b{text-decoration:line-through;text-decoration-color:var(--lw-ink3)}
 	.fv-tick{width:34px;height:34px;border-radius:11px;border:2px solid var(--fv-line);background:var(--lw-surface);display:grid;place-items:center;color:transparent;font-weight:800;flex:none;transition:all .15s}
 	.fv-tick:hover{border-color:var(--lw-done-line);color:var(--lw-done-line)}
@@ -317,7 +319,7 @@
 		const raw = rawTiles[t.id];
 		const slot = tileTimeOfDay(raw);
 		const bits = [];
-		if (slot) bits.push(`${SLOT_ICON[slot] || ''} ${esc(_t(slot.charAt(0).toUpperCase() + slot.slice(1)))}`);
+		if (slot && !opts.grouped) bits.push(`${SLOT_ICON[slot] || ''} ${esc(_t(slot.charAt(0).toUpperCase() + slot.slice(1)))}`);
 		const tag = tagLabel(t);
 		if (tag) bits.push(tag);
 		if (opts.late) bits.push(`<span class="fv-late">${esc(_t('Overdue'))}</span>`);
@@ -327,6 +329,21 @@
 		return `<div class="fv-q ${state === 'done' ? 'done' : state === 'skipped' ? 'skipped' : ''}" style="${tint(t)}" data-fv-open="${t.id}">
 			<div class="ic">${healthIcon(t)}</div>
 			<div class="tx"><b translate="no">${esc(t.name)}</b><small>${bits.join(' · ') || esc(freqLabel(raw))}</small></div>${skip}${tick}</div>`;
+	}
+
+	// Open rows under Morning / Afternoon / Evening / Night / Any time labels,
+	// then done + skipped under "Done". Labels only when something has a time;
+	// rows then drop the slot from their meta line (the label already says it).
+	function slotQueue(open, closed, openRow, closedRow) {
+		const grouped = open.some(t => slotOf(t));
+		const label = (icon, text) => `<div class="fv-slot">${icon} ${esc(text)}</div>`;
+		const html = [...SLOTS, ''].map(s => {
+			const group = open.filter(t => slotOf(t) === s);
+			if (!group.length) return '';
+			return (grouped ? label(SLOT_ICON[s] || '🕒', _t(SLOT_LABEL[s])) : '') + group.map(t => openRow(t, grouped)).join('');
+		}).join('');
+		const rest = closed.map(([t, st]) => closedRow(t, st, grouped)).join('');
+		return html + (rest && grouped ? label('✓', _t('Done')) : '') + rest;
 	}
 
 	function renderMain(enter) {
@@ -380,9 +397,9 @@
 					<button type="button" class="fv-big done" style="flex:none" data-fv-add>＋ ${esc(_t('New tile'))}</button></div>`;
 			}
 			const rest = remaining.slice(1);
-			queueHtml = rest.map(t => queueRow(t, '', { tick: true, skip: true, late: getNextDueLabel(t.id) === 'overdue' })).join('')
-				+ done.map(t => queueRow(t, 'done', { tick: true })).join('')
-				+ skipped.map(t => queueRow(t, 'skipped', { tick: true })).join('');
+			queueHtml = slotQueue(rest, [...done.map(t => [t, 'done']), ...skipped.map(t => [t, 'skipped'])],
+				(t, grouped) => queueRow(t, '', { tick: true, skip: true, late: getNextDueLabel(t.id) === 'overdue', grouped }),
+				(t, st, grouped) => queueRow(t, st, { tick: true, grouped }));
 			title = f ? _t('After that') : _t('Handled today');
 			count = rest.length + done.length + skipped.length;
 		} else {
@@ -394,8 +411,9 @@
 			focusHtml = !total && allTotal ? emptyKind : `<div class="fv-card fv-calm" style="padding:28px 24px"><div class="e">${future ? '📅' : '🗓️'}</div>
 				<h2>${esc(future ? _t('Planned') : _t('Looking back'))}</h2><p>${esc(future ? _t('Open a tile to change its plan.') : _t('Open a tile to add or fix a log for that day.'))}</p>
 				<button type="button" class="fv-big soft" style="flex:none" data-day="${todayStr}">← ${esc(_t('Back to today'))}</button></div>`;
-			queueHtml = remaining.map(t => queueRow(t, future ? '' : 'missed')).join('')
-				+ done.map(t => queueRow(t, 'done')).join('') + skipped.map(t => queueRow(t, 'skipped')).join('');
+			queueHtml = slotQueue(remaining, [...done.map(t => [t, 'done']), ...skipped.map(t => [t, 'skipped'])],
+				(t, grouped) => queueRow(t, future ? '' : 'missed', { grouped }),
+				(t, st, grouped) => queueRow(t, st, { grouped }));
 			title = future ? _t('Planned') : _t('That day');
 			count = total;
 		}
