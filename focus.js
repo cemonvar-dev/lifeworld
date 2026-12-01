@@ -19,6 +19,12 @@
 	try { const k = localStorage.getItem(KIND_KEY); if (['routine', 'once'].includes(k)) kind = k; } catch (e) {}
 	const isOnce = t => (rawTiles[t.id] || {}).frequency_mode === 'once';
 	const ofKind = (t, k = kind) => k === 'all' || isOnce(t) === (k === 'once');
+	const SLOTS = ['morning', 'afternoon', 'evening', 'night'];
+	const SLOT_LABEL = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', night: 'Night', '': 'Any time' };
+	const slotOf = t => tileTimeOfDay(rawTiles[t.id]) || '';
+	const TOD_KEY = 'lw_month_tod';
+	let monthTod = '';      // Month filter: '' (all) | 'morning' | 'afternoon' | 'evening' | 'night'
+	try { const v = localStorage.getItem(TOD_KEY); if (SLOTS.includes(v)) monthTod = v; } catch (e) {}
 	// Narrow a day summary to the chosen kind.
 	const byKind = s => ({ done: s.done.filter(t => ofKind(t)), skipped: s.skipped.filter(t => ofKind(t)), remaining: s.remaining.filter(t => ofKind(t)) });
 
@@ -191,6 +197,11 @@
 	.wk-chip.done .wk-nm,.wk-chip.skipped .wk-nm{text-decoration:line-through}
 	.wk-chip.missed{background:var(--lw-surface);border-style:dashed;border-color:var(--lw-late-line)}
 	.wk-free{font-size:12.5px;color:var(--lw-ink3);padding:4px}
+	.wk-slot{font-size:11px;font-weight:700;color:var(--lw-ink3);margin:4px 3px -1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+	.wk-slot:first-child{margin-top:0}
+	.mo-filters{display:flex;flex-wrap:wrap;gap:0 8px}
+	.mo-filters .fv-kinds:empty{display:none}
+	.mo-filters .fv-kinds{overflow-x:auto}
 	@media (max-width:700px){
 		.wk-board{grid-template-columns:1fr;overflow:visible;gap:8px}
 		.wk-col{min-height:0;display:flex;gap:10px;align-items:flex-start;padding:10px}
@@ -199,6 +210,7 @@
 		.wk-col.past{opacity:.85}
 		.wk-items{flex:1;flex-direction:row;flex-wrap:wrap;min-width:0}
 		.wk-chip{max-width:100%}
+		.wk-slot{flex-basis:100%;margin:2px 3px -2px}
 	}
 	.mo-board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 	.mo-dow{font-size:12px;font-weight:800;color:var(--lw-ink3);text-align:center;padding:0 0 2px}
@@ -645,9 +657,18 @@
 				const skip = isToday && state === 'open' ? `<button type="button" class="wk-sk" data-wk-skip="${t.id}" title="${esc(_t('Skip'))}" aria-label="${esc(_t('Skip'))}">⏭</button>` : '';
 				return `<div class="wk-chip ${state}" style="${tint(t)}" data-fv-open="${t.id}" title="${esc(t.name)}">${tick}<span class="wk-nm" translate="no">${esc(t.name)}</span>${skip}</div>`;
 			};
-			const slot = t => SLOT_ORDER[tileTimeOfDay(rawTiles[t.id])] ?? 9;
-			const items = remaining.sort((a, b) => slot(a) - slot(b)).map(t => chip(t, future || isToday ? 'open' : 'missed'))
-				.concat(done.map(t => chip(t, 'done')), skipped.map(t => chip(t, 'skipped')));
+			// Open tasks grouped by time of day; a label appears only when the day
+			// has a timed task, so days of plain "any time" tasks look as before.
+			const openState = future || isToday ? 'open' : 'missed';
+			const grouped = remaining.some(t => slotOf(t));
+			const label = (icon, text) => `<div class="wk-slot">${icon} ${esc(text)}</div>`;
+			const items = [...SLOTS, ''].flatMap(s => {
+				const group = remaining.filter(t => slotOf(t) === s);
+				if (!group.length) return [];
+				return [grouped ? label(SLOT_ICON[s] || '🕒', _t(SLOT_LABEL[s])) : '', ...group.map(t => chip(t, openState))];
+			});
+			const closed = done.map(t => chip(t, 'done')).concat(skipped.map(t => chip(t, 'skipped')));
+			if (closed.length) items.push(grouped ? label('✓', _t('Done')) : '', ...closed);
 			cols.push(`<div class="wk-col ${isToday ? 'now' : ''} ${day < todayStr ? 'past' : ''}" data-drop-day="${day}">
 				<h4 data-day-open="${day}"><span>${esc(d.toLocaleDateString(undefined, { weekday: 'short' }))}</span><b>${d.getDate()}</b></h4>
 				<div class="wk-items">${items.join('') || `<div class="wk-free">${esc(_t('Free day'))} ☁️</div>`}</div></div>`);
@@ -680,7 +701,7 @@
 		const lead = (first.getDay() + 6) % 7;   // Monday first
 		const MAX = 3;
 		let total = 0, handled = 0;
-		const cells = [], seen = new Map();
+		const cells = [], seen = new Map(), seenKind = new Map();
 		for (let i = 0; i < lead; i++) cells.push('<div class="mo-cell blank"></div>');
 		for (let n = 1; n <= days; n++) {
 			const d = new Date(first.getFullYear(), first.getMonth(), n);
@@ -688,9 +709,12 @@
 			const isToday = day === todayStr, future = day > todayStr;
 			const daySum = getTodaySummary(isToday ? undefined : day);
 			[...daySum.done, ...daySum.skipped, ...daySum.remaining].forEach(t => seen.set(t.id, t));
-			const { done, skipped, remaining } = byKind(daySum);
+			const k = byKind(daySum);
+			[...k.done, ...k.skipped, ...k.remaining].forEach(t => seenKind.set(t.id, t));
+			const inTod = t => !monthTod || slotOf(t) === monthTod;
+			const done = k.done.filter(inTod), skipped = k.skipped.filter(inTod), remaining = k.remaining.filter(inTod);
 			if (!future) { total += done.length + skipped.length + remaining.length; handled += done.length + skipped.length; }
-			const slot = t => SLOT_ORDER[tileTimeOfDay(rawTiles[t.id])] ?? 9;
+			const slot = t => SLOT_ORDER[slotOf(t)] ?? 9;
 			const open = future || isToday ? 'open' : 'missed';
 			const list = remaining.sort((a, b) => slot(a) - slot(b)).map(t => [t, open])
 				.concat(done.map(t => [t, 'done']), skipped.map(t => [t, 'skipped']));
@@ -714,10 +738,20 @@
 					<button type="button" data-mo-shift="1" aria-label="${esc(_t('Next month'))}">›</button>
 				</div>
 			</div>
-			<div class="fv-kinds" id="moKinds" role="group" aria-label="${esc(_t('View'))}"></div>
+			<div class="mo-filters"><div class="fv-kinds" id="moKinds" role="group" aria-label="${esc(_t('View'))}"></div>${todSwitch([...seenKind.values()])}</div>
 			<div class="wk-legend"><span><i class="d"></i>${esc(_t('Done'))}</span><span><i class="s"></i>${esc(_t('Skipped'))}</span><span><i class="m"></i>${esc(_t('Missed'))}</span><span><i></i>${esc(_t('Planned'))}</span></div>
 			<div class="mo-board">${dows}${cells.join('')}</div>`;
 		renderKinds([...seen.values()], 'moKinds');
+	}
+
+	// All · Morning · Afternoon · Evening · Night switch for Month. Shown only when
+	// some tile this month has a time of day (or a filter is on, so it can be turned off).
+	function todSwitch(list) {
+		const n = s => list.filter(t => slotOf(t) === s).length;
+		const used = SLOTS.filter(s => n(s) || s === monthTod);
+		if (!used.length) return '';
+		const b = (s, label) => `<button type="button" class="${monthTod === s ? 'on' : ''}" data-mo-tod="${s}" aria-pressed="${monthTod === s}">${esc(label)}${s ? `<i>${n(s)}</i>` : ''}</button>`;
+		return `<div class="fv-kinds" role="group" aria-label="${esc(_t('View'))}">${b('', _t('All'))}${used.map(s => b(s, `${SLOT_ICON[s]} ${_t(SLOT_LABEL[s])}`)).join('')}</div>`;
 	}
 
 	function setView(v) {
@@ -822,10 +856,16 @@
 			else if (d.dayOpen) { selDay = d.dayOpen === todayLocal() ? null : d.dayOpen; setView('today'); }   // a day heading opens it in Today
 		});
 		document.getElementById('monthView').addEventListener('click', e => {
-			const el = e.target.closest('[data-fv-kind],[data-mo-shift],[data-fv-open],[data-day-open]');
+			const el = e.target.closest('[data-fv-kind],[data-mo-tod],[data-mo-shift],[data-fv-open],[data-day-open]');
 			if (!el || el.classList.contains('blank')) return;
 			const d = el.dataset;
 			if (d.fvKind) setKind(d.fvKind);
+			else if (d.moTod !== undefined) {
+				monthTod = SLOTS.includes(d.moTod) ? d.moTod : '';
+				try { localStorage.setItem(TOD_KEY, monthTod); } catch (err) {}
+				window.track?.('month_tod', { tod: monthTod || 'all' });
+				renderMonth();
+			}
 			else if (d.moShift !== undefined) { monthOffset = d.moShift === '0' ? 0 : monthOffset + Number(d.moShift); renderMonth(); }
 			else if (d.fvOpen) openTilePopup(d.fvOpen);
 			else if (d.dayOpen) { selDay = d.dayOpen === todayLocal() ? null : d.dayOpen; setView('today'); }   // a day opens it in Today
