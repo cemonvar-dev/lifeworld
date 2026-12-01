@@ -148,6 +148,15 @@
 	.fv-g .fv-plant{margin:0 auto 6px}
 	.fv-g b{display:block;font-size:12.5px;font-weight:700;color:var(--lw-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 	.fv-g small{font-size:11px;color:var(--fv-ink3)}
+	.fv-g .more{color:var(--fv-ink3);font-weight:800;margin-left:3px}
+	.fv-crumbs{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;min-width:0}
+	.fv-crumbs button{font:inherit;color:var(--fv-ink3);border-radius:8px;padding:0 2px}
+	.fv-crumbs button:hover{color:var(--lw-ink)}
+	.fv-crumbs .up{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--lw-brand-bg);color:var(--lw-ink);font-size:14px;margin-right:2px}
+	.fv-crumbs .sep{color:var(--fv-ink3);font-weight:600}
+	.fv-crumbs .cur{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+	.fv-panel h3 .fv-all{font-size:12px;font-weight:700;color:var(--fv-ink3);white-space:nowrap;margin-left:8px}
+	.fv-panel h3 .fv-all:hover{color:var(--lw-ink);text-decoration:underline}
 	.fv-leaf{position:fixed;z-index:9999;pointer-events:none;font-size:22px;transform:translate(-50%,-50%);animation:fvFly 1.1s cubic-bezier(.15,.8,.3,1) forwards}
 	@keyframes fvFly{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}15%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--rot))}}
 	@media (max-width:640px){
@@ -453,25 +462,70 @@
 	window.lwOfKind = t => ofKind(t);
 	window.lwRenderTileKinds = list => renderKinds(list, 'tlKinds');
 
-	// Health per top-level tag (including its sub-tags), tap opens that tag as a list.
+	// Health per tag (including its sub-tags). The garden starts at the top-level areas;
+	// tapping an area that has sub-areas drills into them, a leaf opens its task list.
+	let gardenRoot = null; // tag id we've drilled into, null = top level (not persisted)
 	function renderGarden() {
-		const tops = (TAGS || []).filter(t => !t.parent_id);
-		const kids = id => (TAGS || []).filter(t => t.parent_id === id).flatMap(t => [t.id, ...kids(t.id)]);
-		const cards = tops.map(tag => {
-			const ids = new Set([tag.id, ...kids(tag.id)]);
-			const members = tiles.filter(t => !isFinished(t) && (t.tags || []).some(id => ids.has(id)));
-			if (!members.length) return null;
-			const avg = Math.round(members.reduce((s, t) => s + t.health, 0) / members.length);
-			return { tag, avg, n: members.length };
+		const all = TAGS || [];
+		if (gardenRoot && !TAGS_BY_ID[gardenRoot]) gardenRoot = null;
+		const childrenOf = id => all.filter(t => (t.parent_id || null) === id);
+		const kids = id => childrenOf(id).flatMap(t => [t.id, ...kids(t.id)]);
+		const open = tiles.filter(t => !isFinished(t));
+		const health = ids => {
+			const members = open.filter(t => (t.tags || []).some(id => ids.has(id)));
+			return members.length ? { avg: Math.round(members.reduce((s, t) => s + t.health, 0) / members.length), n: members.length } : null;
+		};
+		const subtree = id => new Set([id, ...kids(id)]);
+		const cards = childrenOf(gardenRoot).map(tag => {
+			const h = health(subtree(tag.id));
+			if (!h) return null;
+			const drill = childrenOf(tag.id).some(c => health(subtree(c.id)));
+			return { tag, ...h, drill };
 		}).filter(Boolean);
-		document.getElementById('fvGarden').innerHTML = cards.length ? '' : `<div class="fv-empty">${esc(_t('Tag your tiles to see how each area of your life is doing.'))}</div>`;
-		if (!cards.length) return;
-		document.getElementById('fvGarden').innerHTML = cards.map(({ tag, avg }) => {
+		// Tiles tagged with the area itself (not a sub-area) get their own card.
+		if (gardenRoot) {
+			const own = health(new Set([gardenRoot]));
+			if (own) cards.push({ tag: TAGS_BY_ID[gardenRoot], ...own, general: true });
+		}
+		renderGardenHead();
+		const box = document.getElementById('fvGarden');
+		if (!cards.length) {
+			box.innerHTML = `<div class="fv-empty">${esc(gardenRoot ? _t('Nothing open here right now.') : _t('Tag your tiles to see how each area of your life is doing.'))}</div>`;
+			return;
+		}
+		box.innerHTML = cards.map(({ tag, avg, drill, general }) => {
 			const c = window.tagColor ? window.tagColor(tag.id) : '';
 			const fake = { tags: [tag.id], health: avg, taskStatus: 'in progress' };
-			const label = tilePlant({}, avg).label;
-			return `<button type="button" class="fv-g" style="${c ? tint(fake) : ''}" data-fv-tag="${tag.id}">${plant(fake, 52)}<b translate="no">${esc(tag.name)}</b><small>${esc(_t(label))}</small></button>`;
+			const label = _t(tilePlant({}, avg).label);
+			const act = drill ? `data-fv-garden="${tag.id}"` : `data-fv-tag="${tag.id}"`;
+			const name = `<b translate="no">${esc(tag.name)}${drill ? '<span class="more" aria-hidden="true">›</span>' : ''}</b>`;
+			return `<button type="button" class="fv-g" style="${c ? tint(fake) : ''}" ${act}>${plant(fake, 52)}${name}<small>${esc(general ? `${_t('General')} · ${label}` : label)}</small></button>`;
 		}).join('');
+	}
+	// Panel header: plain title at the top, breadcrumb + "See all tasks" when drilled in.
+	function renderGardenHead() {
+		const head = document.getElementById('fvGardenHead');
+		if (!head) return;
+		if (!gardenRoot) {
+			head.innerHTML = `${esc(_t('Your garden'))} <small>${esc(_t('health by area'))}</small>`;
+			return;
+		}
+		const path = [];
+		for (let cur = gardenRoot, seen = 0; cur && TAGS_BY_ID[cur] && seen < 20; cur = TAGS_BY_ID[cur].parent_id, seen++) path.unshift(TAGS_BY_ID[cur]);
+		const up = path.length > 1 ? path[path.length - 2].id : '';
+		const crumbs = path.map((t, i) => i === path.length - 1
+			? `<span class="cur" translate="no">${esc(t.name)}</span>`
+			: `<button type="button" data-fv-garden="${t.id}" translate="no">${esc(t.name)}</button>`);
+		head.innerHTML = `<span class="fv-crumbs">
+			<button type="button" class="up" data-fv-garden="${up}" aria-label="${esc(_t('Back'))}">←</button>
+			<button type="button" data-fv-garden="">${esc(_t('Your garden'))}</button>
+			${crumbs.map(c => `<span class="sep">›</span>${c}`).join('')}
+		</span><button type="button" class="fv-all" data-fv-tag="${gardenRoot}">${esc(_t('See all tasks'))}</button>`;
+	}
+	function setGardenRoot(id) {
+		gardenRoot = id && TAGS_BY_ID[id] ? id : null;
+		window.track?.('garden_drill', { level: gardenRoot ? 'sub' : 'top' });
+		renderGarden();
 	}
 
 	// ---- Balance: each area's share of what you did (done check-ins) vs what you planned ----
@@ -815,7 +869,7 @@
 				<div class="fv-card fv-panel hidden" id="ltPanel"></div><!-- life tree: parked for now, remove "hidden" to bring it back -->
 
 				<div class="fv-card fv-panel" id="fvGardenPanel">
-					<h3>${esc(_t('Your garden'))} <small>${esc(_t('health by area'))}</small></h3>
+					<h3 id="fvGardenHead">${esc(_t('Your garden'))} <small>${esc(_t('health by area'))}</small></h3>
 					<div class="fv-garden" id="fvGarden"></div>
 				</div>
 			</section>
@@ -859,6 +913,8 @@
 				window.track?.('balance_period', { days: balDays });
 				return;
 			}
+			const drill = e.target.closest('[data-fv-garden]');
+			if (drill) { setGardenRoot(drill.dataset.fvGarden || null); return; }
 			const el = e.target.closest('[data-fv-tag]');
 			if (el && window.openTagList) window.openTagList(el.dataset.fvTag);
 		});
