@@ -463,11 +463,13 @@
 	window.lwRenderTileKinds = list => renderKinds(list, 'tlKinds');
 
 	// Health per tag (including its sub-tags). The garden starts at the top-level areas;
-	// tapping an area that has sub-areas drills into them, a leaf opens its task list.
+	// tapping an area drills into its sub-areas; at the last level it shows the tag's tiles.
 	let gardenRoot = null; // tag id we've drilled into, null = top level (not persisted)
+	let gardenOwn = false; // showing only the tiles tagged with gardenRoot itself (its "General" card)
 	function renderGarden() {
 		const all = TAGS || [];
 		if (gardenRoot && !TAGS_BY_ID[gardenRoot]) gardenRoot = null;
+		if (!gardenRoot) gardenOwn = false;
 		const childrenOf = id => all.filter(t => (t.parent_id || null) === id);
 		const kids = id => childrenOf(id).flatMap(t => [t.id, ...kids(t.id)]);
 		const open = tiles.filter(t => !isFinished(t));
@@ -479,26 +481,35 @@
 		const cards = childrenOf(gardenRoot).map(tag => {
 			const h = health(subtree(tag.id));
 			if (!h) return null;
-			const drill = childrenOf(tag.id).some(c => health(subtree(c.id)));
-			return { tag, ...h, drill };
+			return { tag, ...h };
 		}).filter(Boolean);
+		renderGardenHead();
+		const box = document.getElementById('fvGarden');
+		// Last level: no sub-areas left to open, so show the tiles themselves, weakest first.
+		if (gardenRoot && (gardenOwn || !cards.length)) {
+			const list = open.filter(t => (t.tags || []).includes(gardenRoot)).sort((a, b) => a.health - b.health);
+			box.innerHTML = list.map(t => {
+				const c = window.tagColor ? window.tagColor(gardenRoot) : '';
+				const look = { ...t, tags: [gardenRoot] };
+				return `<button type="button" class="fv-g" style="${c ? tint(look) : ''}" data-fv-open="${t.id}" title="${esc(t.name)}">${plant(look, 52)}<b translate="no">${esc(t.name)}</b><small>${esc(_t(tilePlant({ status: t.taskStatus }, t.health).label))}</small></button>`;
+			}).join('') || `<div class="fv-empty">${esc(_t('Nothing open here right now.'))}</div>`;
+			return;
+		}
 		// Tiles tagged with the area itself (not a sub-area) get their own card.
 		if (gardenRoot) {
 			const own = health(new Set([gardenRoot]));
 			if (own) cards.push({ tag: TAGS_BY_ID[gardenRoot], ...own, general: true });
 		}
-		renderGardenHead();
-		const box = document.getElementById('fvGarden');
 		if (!cards.length) {
-			box.innerHTML = `<div class="fv-empty">${esc(gardenRoot ? _t('Nothing open here right now.') : _t('Tag your tiles to see how each area of your life is doing.'))}</div>`;
+			box.innerHTML = `<div class="fv-empty">${esc(_t('Tag your tiles to see how each area of your life is doing.'))}</div>`;
 			return;
 		}
-		box.innerHTML = cards.map(({ tag, avg, drill, general }) => {
+		box.innerHTML = cards.map(({ tag, avg, general }) => {
 			const c = window.tagColor ? window.tagColor(tag.id) : '';
 			const fake = { tags: [tag.id], health: avg, taskStatus: 'in progress' };
 			const label = _t(tilePlant({}, avg).label);
-			const act = drill ? `data-fv-garden="${tag.id}"` : `data-fv-tag="${tag.id}"`;
-			const name = `<b translate="no">${esc(tag.name)}${drill ? '<span class="more" aria-hidden="true">›</span>' : ''}</b>`;
+			const act = `data-fv-garden="${tag.id}"${general ? ' data-fv-own' : ''}`;
+			const name = `<b translate="no">${esc(tag.name)}<span class="more" aria-hidden="true">›</span></b>`;
 			return `<button type="button" class="fv-g" style="${c ? tint(fake) : ''}" ${act}>${plant(fake, 52)}${name}<small>${esc(general ? `${_t('General')} · ${label}` : label)}</small></button>`;
 		}).join('');
 	}
@@ -512,19 +523,21 @@
 		}
 		const path = [];
 		for (let cur = gardenRoot, seen = 0; cur && TAGS_BY_ID[cur] && seen < 20; cur = TAGS_BY_ID[cur].parent_id, seen++) path.unshift(TAGS_BY_ID[cur]);
-		const up = path.length > 1 ? path[path.length - 2].id : '';
-		const crumbs = path.map((t, i) => i === path.length - 1
+		const up = gardenOwn ? gardenRoot : path.length > 1 ? path[path.length - 2].id : '';
+		const crumbs = path.map((t, i) => i === path.length - 1 && !gardenOwn
 			? `<span class="cur" translate="no">${esc(t.name)}</span>`
 			: `<button type="button" data-fv-garden="${t.id}" translate="no">${esc(t.name)}</button>`);
+		if (gardenOwn) crumbs.push(`<span class="cur">${esc(_t('General'))}</span>`);
 		head.innerHTML = `<span class="fv-crumbs">
 			<button type="button" class="up" data-fv-garden="${up}" aria-label="${esc(_t('Back'))}">←</button>
 			<button type="button" data-fv-garden="">${esc(_t('Your garden'))}</button>
 			${crumbs.map(c => `<span class="sep">›</span>${c}`).join('')}
 		</span><button type="button" class="fv-all" data-fv-tag="${gardenRoot}">${esc(_t('See all tasks'))}</button>`;
 	}
-	function setGardenRoot(id) {
+	function setGardenRoot(id, own = false) {
 		gardenRoot = id && TAGS_BY_ID[id] ? id : null;
-		window.track?.('garden_drill', { level: gardenRoot ? 'sub' : 'top' });
+		gardenOwn = !!gardenRoot && own;
+		window.track?.('garden_drill', { level: gardenOwn ? 'own' : gardenRoot ? 'sub' : 'top' });
 		renderGarden();
 	}
 
@@ -914,7 +927,9 @@
 				return;
 			}
 			const drill = e.target.closest('[data-fv-garden]');
-			if (drill) { setGardenRoot(drill.dataset.fvGarden || null); return; }
+			if (drill) { setGardenRoot(drill.dataset.fvGarden || null, drill.dataset.fvOwn !== undefined); return; }
+			const tile = e.target.closest('[data-fv-open]');
+			if (tile) { openTilePopup(tile.dataset.fvOpen); return; }
 			const el = e.target.closest('[data-fv-tag]');
 			if (el && window.openTagList) window.openTagList(el.dataset.fvTag);
 		});
