@@ -78,12 +78,20 @@
 		if (ok) drag.target = day;
 	}
 
-	let scrollRaf = 0, lastY = 0;
+	let scrollRaf = 0, lastX = 0, lastY = 0;
 	function autoScroll() {
 		if (!drag) { scrollRaf = 0; return; }
-		const edge = 70, h = window.innerHeight;
-		const dy = lastY < edge ? -(edge - lastY) / 4 : lastY > h - edge ? (lastY - (h - edge)) / 4 : 0;
-		if (dy) window.scrollBy(0, dy);
+		const edge = 70;
+		const speed = (top, bottom) => lastY < top + edge ? -Math.min(edge, top + edge - lastY) / 4 : lastY > bottom - edge ? Math.min(edge, lastY - bottom + edge) / 4 : 0;
+		// Over the board: scroll its pane, on to the next or previous week / month.
+		// The page scrolls only where the pane doesn't fit on screen.
+		const r = document.elementFromPoint(lastX, lastY)?.closest('.cal-pane')?.getBoundingClientRect();
+		const page = speed(0, window.innerHeight);
+		if (page && !(r && (page < 0 ? r.top >= 0 : r.bottom <= window.innerHeight))) window.scrollBy(0, page);
+		if (r) {
+			const dy = speed(Math.max(0, r.top), Math.min(window.innerHeight, r.bottom));
+			if (dy) { document.elementFromPoint(lastX, lastY)?.closest('.cal-pane')?.scrollBy(0, dy); moveDrag(lastX, lastY); }
+		}
 		scrollRaf = requestAnimationFrame(autoScroll);
 	}
 
@@ -140,11 +148,11 @@
 		pending = { chip, x: e.clientX, y: e.clientY, touch: false };
 	});
 	document.addEventListener('mousemove', e => {
-		if (drag) { lastY = e.clientY; moveDrag(e.clientX, e.clientY); e.preventDefault(); return; }
+		if (drag) { lastX = e.clientX; lastY = e.clientY; moveDrag(e.clientX, e.clientY); e.preventDefault(); return; }
 		if (pending && !pending.touch && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) > MOVE_SLOP) {
 			const p = pending; pending = null;
 			startDrag(p.chip, p.x, p.y);
-			if (drag) { lastY = e.clientY; moveDrag(e.clientX, e.clientY); if (!scrollRaf) scrollRaf = requestAnimationFrame(autoScroll); }
+			if (drag) { lastX = e.clientX; lastY = e.clientY; moveDrag(e.clientX, e.clientY); if (!scrollRaf) scrollRaf = requestAnimationFrame(autoScroll); }
 			else { swallowClick = true; setTimeout(() => { swallowClick = false; }, 350); }
 		}
 	});
@@ -161,13 +169,13 @@
 			const p = pending; pending = null;
 			if (!p) return;
 			startDrag(p.chip, p.x, p.y, true);
-			if (drag) { lastY = p.y; moveDrag(p.x, p.y); if (!scrollRaf) scrollRaf = requestAnimationFrame(autoScroll); }
+			if (drag) { lastX = p.x; lastY = p.y; moveDrag(p.x, p.y); if (!scrollRaf) scrollRaf = requestAnimationFrame(autoScroll); }
 			else { swallowClick = true; setTimeout(() => { swallowClick = false; }, 600); }
 		}, HOLD_MS);
 	}, { passive: true });
 	document.addEventListener('touchmove', e => {
 		const t = e.touches[0];
-		if (drag) { if (e.cancelable) e.preventDefault(); lastY = t.clientY; moveDrag(t.clientX, t.clientY); return; }
+		if (drag) { if (e.cancelable) e.preventDefault(); lastX = t.clientX; lastY = t.clientY; moveDrag(t.clientX, t.clientY); return; }
 		if (pending && Math.hypot(t.clientX - pending.x, t.clientY - pending.y) > MOVE_SLOP) { clearTimeout(pending.timer); pending = null; }
 	}, { passive: false });
 	document.addEventListener('touchend', e => { if (pending) clearTimeout(pending.timer); pending = null; if (drag) { if (e.cancelable) e.preventDefault(); endDrag(false); } });

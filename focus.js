@@ -194,6 +194,16 @@
 	.wk-legend{display:flex;flex-wrap:wrap;gap:14px;margin:0 2px 12px;font-size:12px;font-weight:600;color:var(--lw-ink3)}
 	.wk-legend i{display:inline-block;width:11px;height:11px;border-radius:4px;margin-right:5px;vertical-align:-1px;background:var(--lw-surface);box-shadow:inset 0 0 0 1.5px var(--lw-line)}
 	.wk-legend i.d{background:var(--lw-done-line);box-shadow:none}.wk-legend i.s{background:var(--lw-skip-line);box-shadow:none}.wk-legend i.m{background:var(--lw-surface);box-shadow:inset 0 0 0 1.5px var(--lw-late-line)}
+	.cal-top .wk-head{flex-wrap:nowrap}
+	.cal-top .wk-head>div:first-child{min-width:0}
+	.cal-top .wk-head h1,.cal-top .wk-head p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+	.cal-top .wk-nav{flex:none}
+	.cal-pane{position:relative;overflow-y:auto;overflow-x:hidden;overflow-anchor:none;overscroll-behavior:contain;margin:0 -6px;padding:0 6px;border-radius:16px;scrollbar-width:thin;scrollbar-color:var(--lw-line) transparent}
+	.cal-pane:focus-visible{outline:2px solid var(--lw-brand-line)}
+	.cal-dows{position:sticky;top:0;z-index:2;background:var(--lw-surface);border:1px solid var(--lw-line);border-radius:12px;padding:5px 0}
+	.cal-sec{padding-bottom:14px}
+	.cal-sec>h2{display:flex;align-items:baseline;gap:8px;padding:8px 4px;font-size:16px;font-weight:800;color:var(--lw-ink)}
+	.cal-sec>h2 small{font-size:12.5px;font-weight:600;color:var(--lw-ink3)}
 	.wk-board{display:grid;grid-template-columns:repeat(7,minmax(130px,1fr));gap:10px;overflow-x:auto;padding-bottom:8px}
 	.wk-col{background:var(--lw-glass);border:1px solid var(--lw-line);border-radius:20px;padding:10px 8px;min-height:300px}
 	.wk-col.now{background:var(--lw-surface);border-color:var(--lw-brand-line);box-shadow:0 0 0 3px var(--lw-brand-bg)}
@@ -252,7 +262,7 @@
 		#bkInput{font-size:16px}
 	}
 	.mo-board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
-	.mo-dow{font-size:12px;font-weight:800;color:var(--lw-ink3);text-align:center;padding:0 0 2px}
+	.mo-dow{font-size:12px;font-weight:800;color:var(--lw-ink3);text-align:center}
 	.mo-cell{background:var(--lw-glass);border:1px solid var(--lw-line);border-radius:16px;padding:7px 6px;min-height:112px;min-width:0;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:border-color .15s}
 	.mo-cell:hover{border-color:var(--lw-brand-line)}
 	.mo-cell.blank{background:none;border:none;cursor:default}
@@ -272,6 +282,7 @@
 	.mo-dots{display:none}
 	@media (max-width:700px){
 		.mo-board{gap:4px}
+		.cal-top .wk-head h1{font-size:21px}.cal-top .wk-head p{font-size:13px}
 		.mo-cell{min-height:58px;padding:5px 3px;border-radius:12px;align-items:center}
 		.mo-cell h4{margin:0;justify-content:center}.mo-cell h4 small{display:none}
 		.mo-chip,.mo-more{display:none}
@@ -478,12 +489,12 @@
 	// All · Routines · One-time switch. Shown only when the day mixes both kinds
 	// (or a filter is on, so it can always be turned off again).
 	// The same switch (and the same saved choice) is used by Today, Week and All tiles.
-	function renderKinds(s, id = 'fvKinds') {
+	function renderKinds(s, id = 'fvKinds', keep = false) {
 		const box = document.getElementById(id);
 		if (!box) return;
 		const list = Array.isArray(s) ? s : [...s.done, ...s.skipped, ...s.remaining];
 		const once = list.filter(isOnce).length, routine = list.length - once;
-		if (kind === 'all' && (!once || !routine)) { box.innerHTML = ''; box.style.display = 'none'; return; }
+		if (kind === 'all' && !keep && (!once || !routine)) { box.innerHTML = ''; box.style.display = 'none'; return; }
 		const b = (k, label, n) => `<button type="button" class="${kind === k ? 'on' : ''}" data-fv-kind="${k}" aria-pressed="${kind === k}">${esc(label)}<i>${n}</i></button>`;
 		box.style.display = '';
 		box.innerHTML = b('all', _t('All'), list.length) + b('routine', _t('Routines'), routine) + b('once', _t('One-time'), once);
@@ -799,14 +810,10 @@
 	}
 
 	// ---- Week board: Mon–Sun columns (a vertical day list on phones) ----
-	let weekOffset = 0;   // 0 = this week, -1 = last week, …
-	function renderWeek() {
-		const box = document.getElementById('weekView');
-		if (!box) return;
-		renderBasket();
+	function weekSection(off) {   // 0 = this week, -1 = last week, …
 		const today = new Date(); today.setHours(0, 0, 0, 0);
 		const todayStr = iso(today);
-		const mon = new Date(today); mon.setDate(today.getDate() - (today.getDay() + 6) % 7 + weekOffset * 7);
+		const mon = new Date(today); mon.setDate(today.getDate() - (today.getDay() + 6) % 7 + off * 7);
 		const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
 		const fmt = d => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 		let total = 0, handled = 0;
@@ -841,31 +848,19 @@
 				<h4 data-day-open="${day}"><span>${esc(d.toLocaleDateString(undefined, { weekday: 'short' }))}</span><b>${d.getDate()}</b></h4>
 				<div class="wk-items">${items.join('') || `<div class="wk-free">${esc(_t('Free day'))} ☁️</div>`}</div></div>`);
 		}
-		box.innerHTML = `
-			<div class="wk-head">
-				<div><h1>${esc(weekOffset === 0 ? _t('This week') : weekOffset === -1 ? _t('Last week') : weekOffset === 1 ? _t('Next week') : `${fmt(mon)} – ${fmt(sun)}`)}</h1>
-					<p>${esc(`${fmt(mon)} – ${fmt(sun)}`)}${total ? ` · ${esc(_t('{n} of {total} done', { n: handled, total }))}` : ''}</p></div>
-				<div class="wk-nav">
-					<button type="button" data-wk-shift="-1" aria-label="${esc(_t('Previous week'))}">‹</button>
-					${weekOffset ? `<button type="button" data-wk-shift="0" class="txt">${esc(_t('This week'))}</button>` : ''}
-					<button type="button" data-wk-shift="1" aria-label="${esc(_t('Next week'))}">›</button>
-				</div>
-			</div>
-			<div class="fv-kinds" id="wkKinds" role="group" aria-label="${esc(_t('View'))}"></div>
-			<div class="wk-legend"><span><i class="d"></i>${esc(_t('Done'))}</span><span><i class="s"></i>${esc(_t('Skipped'))}</span><span><i class="m"></i>${esc(_t('Missed'))}</span><span><i></i>${esc(_t('Planned'))}</span></div>
-			<div class="wk-board">${cols.join('')}</div>`;
-		renderKinds([...seen.values()], 'wkKinds');
+		const range = `${fmt(mon)} – ${fmt(sun)}`;
+		return {
+			title: off === 0 ? _t('This week') : off === -1 ? _t('Last week') : off === 1 ? _t('Next week') : range,
+			name: range, total, handled, seen: [...seen.values()],
+			html: `<div class="wk-board">${cols.join('')}</div>`
+		};
 	}
 
 	// ---- Month board: a calendar grid (dots only on phones) ----
-	let monthOffset = 0;   // 0 = this month, -1 = last month, …
-	function renderMonth() {
-		const box = document.getElementById('monthView');
-		if (!box) return;
-		renderBasket();
+	function monthSection(off) {   // 0 = this month, -1 = last month, …
 		const today = new Date(); today.setHours(0, 0, 0, 0);
 		const todayStr = iso(today);
-		const first = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
+		const first = new Date(today.getFullYear(), today.getMonth() + off, 1);
 		const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
 		const lead = (first.getDay() + 6) % 7;   // Monday first
 		const MAX = 3;
@@ -894,30 +889,138 @@
 			const cnt = list.length ? `<small>${done.length + skipped.length}/${list.length}</small>` : '';
 			cells.push(`<div class="mo-cell ${isToday ? 'now' : ''} ${day < todayStr ? 'past' : ''}" data-day-open="${day}" data-drop-day="${day}"><h4><span>${n}</span>${cnt}</h4>${chips}${more}${dots}</div>`);
 		}
-		const mon = new Date(2024, 0, 1);   // a Monday, for weekday names
-		const dows = Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(1 + i); return `<div class="mo-dow">${esc(d.toLocaleDateString(undefined, { weekday: 'short' }))}</div>`; }).join('');
 		const name = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-		box.innerHTML = `
+		return {
+			title: off === 0 ? _t('This month') : name,
+			name, total, handled, seen: [...seen.values()], seenKind: [...seenKind.values()],
+			html: `<div class="mo-board">${cells.join('')}</div>`
+		};
+	}
+	function dowRow() {
+		const days = Array.from({ length: 7 }, (_, i) => `<div class="mo-dow">${esc(new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'short' }))}</div>`);   // 1 Jan 2024 is a Monday
+		return `<div class="mo-board cal-dows">${days.join('')}</div>`;
+	}
+
+	// ---- Endless scrolling, shared by Week and Month. The weeks/months are stacked
+	// in a scrolling pane; more are added near either end and far ones are dropped.
+	// The heading, its counts and the filters follow the period at the top. ----
+	const CAL_AHEAD = 600;    // px kept ready above and below the visible part
+	const CAL_DROP = 2500;    // px away from the visible part where a period is dropped
+	// off: period at the top · delta: scroll position within it (null = its start)
+	const cals = {
+		week: { boxId: 'weekView', section: weekSection, off: 0, delta: null, prev: 'Previous week', now: 'This week', next: 'Next week' },
+		month: { boxId: 'monthView', section: monthSection, off: 0, delta: null, prev: 'Previous month', now: 'This month', next: 'Next month' }
+	};
+	const renderWeek = () => renderCal(cals.week);
+	const renderMonth = () => renderCal(cals.month);
+	const doneOf = i => i.total ? _t('{n} of {total} done', { n: i.handled, total: i.total }) : '';
+
+	function calSection(c, off) {
+		const el = document.createElement('div');
+		el.className = 'cal-sec';
+		el.calOff = off;
+		el.calInfo = c.section(off);
+		const i = el.calInfo, sub = [i.title === i.name ? '' : i.name, doneOf(i)].filter(Boolean).join(' · ');
+		el.innerHTML = `<h2>${esc(i.title)}${sub ? `<small>${esc(sub)}</small>` : ''}</h2>${i.html}`;
+		return el;
+	}
+	function renderCalTop(c) {
+		const i = c.list.children.length && [...c.list.children].find(el => el.calOff === c.off)?.calInfo;
+		if (!i) return;
+		const month = c === cals.month, kindsId = month ? 'moKinds' : 'wkKinds';
+		const once = i.seen.filter(isOnce).length;
+		// Once shown, the switches stay, so the pane doesn't jump while scrolling.
+		c.keepKinds = c.keepKinds || (once > 0 && once < i.seen.length);
+		const kinds = `<div class="fv-kinds" id="${kindsId}" role="group" aria-label="${esc(_t('View'))}"></div>`;
+		c.top.innerHTML = `
 			<div class="wk-head">
-				<div><h1>${esc(monthOffset === 0 ? _t('This month') : name)}</h1>
-					<p>${esc(name)}${total ? ` · ${esc(_t('{n} of {total} done', { n: handled, total }))}` : ''}</p></div>
+				<div><h1>${esc(i.title)}</h1><p>${esc([i.name, doneOf(i)].filter(Boolean).join(' · '))}</p></div>
 				<div class="wk-nav">
-					<button type="button" data-mo-shift="-1" aria-label="${esc(_t('Previous month'))}">‹</button>
-					${monthOffset ? `<button type="button" data-mo-shift="0" class="txt">${esc(_t('This month'))}</button>` : ''}
-					<button type="button" data-mo-shift="1" aria-label="${esc(_t('Next month'))}">›</button>
+					<button type="button" data-cal-shift="-1" aria-label="${esc(_t(c.prev))}">‹</button>
+					${c.off ? `<button type="button" data-cal-shift="0" class="txt">${esc(_t(c.now))}</button>` : ''}
+					<button type="button" data-cal-shift="1" aria-label="${esc(_t(c.next))}">›</button>
 				</div>
 			</div>
-			<div class="mo-filters"><div class="fv-kinds" id="moKinds" role="group" aria-label="${esc(_t('View'))}"></div>${todSwitch([...seenKind.values()])}</div>
-			<div class="wk-legend"><span><i class="d"></i>${esc(_t('Done'))}</span><span><i class="s"></i>${esc(_t('Skipped'))}</span><span><i class="m"></i>${esc(_t('Missed'))}</span><span><i></i>${esc(_t('Planned'))}</span></div>
-			<div class="mo-board">${dows}${cells.join('')}</div>`;
-		renderKinds([...seen.values()], 'moKinds');
+			${month ? `<div class="mo-filters">${kinds}${todSwitch(i.seenKind)}</div>` : kinds}
+			<div class="wk-legend"><span><i class="d"></i>${esc(_t('Done'))}</span><span><i class="s"></i>${esc(_t('Skipped'))}</span><span><i class="m"></i>${esc(_t('Missed'))}</span><span><i></i>${esc(_t('Planned'))}</span></div>`;
+		renderKinds(i.seen, kindsId, c.keepKinds);
+	}
+	// The pane fills the screen below the heading, so the page itself stays still.
+	function sizeCal(c) {
+		const top = c.pane.getBoundingClientRect().top + window.scrollY;
+		const bottom = parseFloat(getComputedStyle(document.querySelector('main')).paddingBottom) || 0;
+		const h = Math.max(window.innerHeight - top - bottom, Math.min(320, window.innerHeight * 0.6));
+		c.pane.style.height = Math.floor(h) + 'px';
+	}
+	// Add periods until both sides are covered, drop far ones, and keep `anchor`
+	// where it is on screen (delta = scroll position relative to it).
+	function fillCal(c, anchor, delta) {
+		const { pane, list } = c;
+		if (!pane.clientHeight) return;
+		const pos = () => anchor.offsetTop + delta;
+		for (let n = 0; n < 30 && pane.scrollHeight - pos() - pane.clientHeight < CAL_AHEAD; n++) list.append(calSection(c, list.lastElementChild.calOff + 1));
+		for (let n = 0; n < 30 && pos() < CAL_AHEAD; n++) list.prepend(calSection(c, list.firstElementChild.calOff - 1));
+		if (!document.body.classList.contains('cal-dragging')) {   // a dragged chip must stay in the page
+			const first = () => list.firstElementChild, last = () => list.lastElementChild;
+			while (first() !== anchor && first().offsetTop + first().offsetHeight < pos() - CAL_DROP) first().remove();
+			while (last() !== anchor && last().offsetTop > pos() + pane.clientHeight + CAL_DROP) last().remove();
+		}
+		if (Math.abs(pane.scrollTop - pos()) >= 1) pane.scrollTop = pos();
+	}
+	const calStart = (c, el) => el.lastElementChild.offsetTop - el.offsetTop - (c.dows ? c.dows.offsetHeight : 0) - 6;
+	function onCalScroll(c) {
+		const { pane, list } = c;
+		if (!pane.clientHeight || !list.children.length) return;   // hidden: keep the last position
+		const line = pane.scrollTop + Math.min(140, pane.clientHeight * 0.4);
+		const el = [...list.children].reverse().find(x => x.offsetTop <= line) || list.firstElementChild;
+		const moved = el.calOff !== c.off;
+		c.off = el.calOff;
+		c.delta = pane.scrollTop - el.offsetTop;
+		fillCal(c, el, c.delta);
+		if (moved) renderCalTop(c);
+	}
+	function renderCal(c) {
+		const box = document.getElementById(c.boxId);
+		if (!box) return;
+		renderBasket();
+		if (!c.pane) {
+			box.innerHTML = '<div class="cal-top"></div><div class="cal-pane" tabindex="0" role="region"><div class="cal-list"></div></div>';
+			c.top = box.firstElementChild; c.pane = box.lastElementChild; c.list = c.pane.firstElementChild;
+			c.pane.addEventListener('scroll', () => onCalScroll(c), { passive: true });
+			// Phones with the basket open: the pane starts low, so bring all of it into view after a swipe.
+			c.pane.addEventListener('touchend', () => {
+				if (document.body.classList.contains('cal-dragging')) return;
+				const below = c.pane.getBoundingClientRect().bottom - (window.innerHeight - parseFloat(getComputedStyle(document.querySelector('main')).paddingBottom));
+				if (below > 4 && Math.abs(c.pane.scrollTop - c.touchTop) > 8) window.scrollBy({ top: below, behavior: 'smooth' });
+			}, { passive: true });
+			c.pane.addEventListener('touchstart', () => { c.touchTop = c.pane.scrollTop; }, { passive: true });
+			// Resized window, opened basket or wrapped filters: fit again, keep the place.
+			const refit = new ResizeObserver(() => { if (c.pane.offsetParent) sizeCal(c); });
+			[c.top, document.getElementById('basket'), document.documentElement].forEach(el => refit.observe(el));
+			window.addEventListener('resize', () => { if (c.pane.offsetParent) renderCal(c); });
+		}
+		c.pane.setAttribute('aria-label', _t(c === cals.month ? 'Month' : 'Week'));
+		if (c === cals.month) { c.dows?.remove(); c.pane.insertAdjacentHTML('afterbegin', dowRow()); c.dows = c.pane.firstElementChild; }
+		const cur = calSection(c, c.off);
+		c.list.replaceChildren(cur);
+		renderCalTop(c);
+		if (!c.pane.offsetParent) return;
+		sizeCal(c);
+		fillCal(c, cur, c.delta ?? calStart(c, cur));
+	}
+	function shiftCal(c, by) {
+		c.off = by === '0' ? 0 : c.off + Number(by);
+		c.delta = null;
+		renderCal(c);
 	}
 
 	// All · Morning · Afternoon · Evening · Night switch for Month. Shown only when
 	// some tile this month has a time of day (or a filter is on, so it can be turned off).
+	const todShown = new Set();   // once shown a time stays, so the pane doesn't jump while scrolling
 	function todSwitch(list) {
 		const n = s => list.filter(t => slotOf(t) === s).length;
-		const used = SLOTS.filter(s => n(s) || s === monthTod);
+		const used = SLOTS.filter(s => n(s) || s === monthTod || todShown.has(s));
+		used.forEach(s => todShown.add(s));
 		if (!used.length) return '';
 		const b = (s, label) => `<button type="button" class="${monthTod === s ? 'on' : ''}" data-mo-tod="${s}" aria-pressed="${monthTod === s}">${esc(label)}${s ? `<i>${n(s)}</i>` : ''}</button>`;
 		return `<div class="fv-kinds" role="group" aria-label="${esc(_t('View'))}">${b('', _t('All'))}${used.map(s => b(s, `${SLOT_ICON[s]} ${_t(SLOT_LABEL[s])}`)).join('')}</div>`;
@@ -1039,13 +1142,13 @@
 			if (el && window.openTagList) window.openTagList(el.dataset.fvTag);
 		});
 		document.getElementById('weekView').addEventListener('click', async e => {
-			const el = e.target.closest('[data-fv-kind],[data-wk-tick],[data-wk-skip],[data-wk-shift],[data-fv-open],[data-day-open]');
+			const el = e.target.closest('[data-fv-kind],[data-wk-tick],[data-wk-skip],[data-cal-shift],[data-fv-open],[data-day-open]');
 			if (!el) return;
 			const d = el.dataset;
 			if (d.fvKind) setKind(d.fvKind);
 			else if (d.wkTick) { e.stopPropagation(); await logFromQueue(d.wkTick, statusOf(d.wkTick) === 'skipped' ? 'skipped' : 'done'); }
 			else if (d.wkSkip) { e.stopPropagation(); await logFromQueue(d.wkSkip, 'skipped'); }
-			else if (d.wkShift !== undefined) { weekOffset = d.wkShift === '0' ? 0 : weekOffset + Number(d.wkShift); renderWeek(); }
+			else if (d.calShift !== undefined) shiftCal(cals.week, d.calShift);
 			else if (d.fvOpen) openTilePopup(d.fvOpen);
 			else if (d.dayOpen) { selDay = d.dayOpen === todayLocal() ? null : d.dayOpen; setView('today'); }   // a day heading opens it in Today
 		});
@@ -1063,7 +1166,7 @@
 			else openTilePopup(el.dataset.fvOpen);
 		});
 		document.getElementById('monthView').addEventListener('click', e => {
-			const el = e.target.closest('[data-fv-kind],[data-mo-tod],[data-mo-shift],[data-fv-open],[data-day-open]');
+			const el = e.target.closest('[data-fv-kind],[data-mo-tod],[data-cal-shift],[data-fv-open],[data-day-open]');
 			if (!el || el.classList.contains('blank')) return;
 			const d = el.dataset;
 			if (d.fvKind) setKind(d.fvKind);
@@ -1073,7 +1176,7 @@
 				window.track?.('month_tod', { tod: monthTod || 'all' });
 				renderMonth();
 			}
-			else if (d.moShift !== undefined) { monthOffset = d.moShift === '0' ? 0 : monthOffset + Number(d.moShift); renderMonth(); }
+			else if (d.calShift !== undefined) shiftCal(cals.month, d.calShift);
 			else if (d.fvOpen) openTilePopup(d.fvOpen);
 			else if (d.dayOpen) { selDay = d.dayOpen === todayLocal() ? null : d.dayOpen; setView('today'); }   // a day opens it in Today
 		});
