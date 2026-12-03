@@ -6,6 +6,10 @@
 //   SUPABASE_ANON_KEY         - public anon key (used to validate the user's JWT)
 //   SUPABASE_SERVICE_ROLE_KEY - service role key (server-only; bypasses RLS for quota)
 // Optional:
+//   OPENAI_MODEL              - low-cost model for everything but plans (default gpt-6-luna)
+//   OPENAI_CHAT_MODEL         - chat and greeting only (default: OPENAI_MODEL)
+//   OPENAI_PLAN_MODEL         - plans, and the backup if the low-cost model fails (default gpt-6.2-sol)
+//   OPENAI_IDEAS_MODEL        - web searches (default: OPENAI_MODEL)
 //   OPEN_METEO_API_KEY        - weather for the coach; needed once Fiblia is used commercially
 //   AI_DAILY_LIMIT            - free-tier messages per user per day (default 25)
 //   AI_IDEAS_DAILY_LIMIT      - web-researched ideas for new tasks per user per day (default 10, x4 premium)
@@ -20,24 +24,56 @@ const AI_DAILY_LIMIT = parseInt(process.env.AI_DAILY_LIMIT || '25', 10);
 // Opening greetings don't count against the user's message quota, but get their
 // own small daily cap (tracked in ai_usage under a derived id) so they can't be abused.
 const GREETING_DAILY_LIMIT = 8;
-// Coaching (chat + greeting) uses a stronger model; falls back if it's unavailable.
-const CHAT_MODEL = process.env.OPENAI_CHAT_MODEL || 'gpt-4.1-mini';
-const FALLBACK_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
+// Models. Chat, greetings, ideas, picks and memory run on the low-cost model; plans on the stronger one.
+// An env var still naming a retired GPT-4 model is ignored, so an old setting can't take the coach down.
+const modelFrom = (name, fallback) => {
+	const m = (process.env[name] || '').trim();
+	return m && !/^(gpt-4|gpt-3|chatgpt-4)/.test(m) ? m : fallback;
+};
+const LIGHT_MODEL = modelFrom('OPENAI_MODEL', 'gpt-6-luna');
+const CHAT_MODEL = modelFrom('OPENAI_CHAT_MODEL', LIGHT_MODEL);
+const PLAN_MODEL = modelFrom('OPENAI_PLAN_MODEL', 'gpt-6.2-sol');
+const REASONING_ROOM = 4000; // reasoning counts against the output limit, so it gets room on top of the text
 
-// POST to OpenAI; if the preferred model fails for any reason other than a bad
-// API key (not allowed for this project, retired, rate-limited, down), retry once on the fallback.
-async function openaiChat(apiKey, payload) {
-	const send = model => fetch('https://api.openai.com/v1/chat/completions', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-		body: JSON.stringify({ ...payload, model })
-	});
-	let response = await send(payload.model);
-	if (!response.ok && response.status !== 401 && payload.model !== FALLBACK_MODEL) {
-		console.error('Model rejected, falling back:', payload.model, response.status);
-		response = await send(FALLBACK_MODEL);
+// One Responses API call. maxTokens is for the visible answer; effort 'none' skips reasoning.
+// If the model fails for any reason other than a bad API key (not allowed for this project,
+// retired, rate-limited, down), retries once on the other model. Nothing is stored at OpenAI.
+// Returns { ok, status, text, calls: [{ call_id, name, arguments }], output, incomplete, reason }.
+async function askOpenAI(apiKey, { model, input, tools, effort = 'low', maxTokens }) {
+	const send = (m, items) => {
+		const e = effort === 'none' && !/luna/.test(m) ? 'low' : effort; // only Luna accepts 'none'
+		return fetch('https://api.openai.com/v1/responses', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+			body: JSON.stringify({
+				model: m, input: items, store: false,
+				reasoning: { effort: e },
+				max_output_tokens: maxTokens + (e === 'none' ? 0 : REASONING_ROOM),
+				...(tools ? { tools } : {})
+			})
+		});
+	};
+	let resp = await send(model, input);
+	if (!resp.ok && resp.status !== 401) {
+		const other = model === LIGHT_MODEL ? PLAN_MODEL : LIGHT_MODEL;
+		console.error('Model failed, falling back:', model, resp.status, await resp.text().catch(() => ''));
+		// Reasoning items only make sense to the model that wrote them.
+		const items = Array.isArray(input) ? input.filter(i => i.type !== 'reasoning').map(({ id, ...i }) => i) : input;
+		if (other !== model) resp = await send(other, items);
 	}
-	return response;
+	if (!resp.ok) {
+		console.error('OpenAI error:', resp.status, await resp.text().catch(() => ''));
+		return { ok: false, status: resp.status, text: '', calls: [], output: [], incomplete: false, reason: '' };
+	}
+	const data = await resp.json();
+	const output = Array.isArray(data.output) ? data.output : [];
+	const text = output.filter(o => o.type === 'message').flatMap(o => o.content || [])
+		.filter(c => c.type === 'output_text' || c.type === 'refusal').map(c => c.text || c.refusal || '').join('\n').trim();
+	return {
+		ok: true, status: 200, text: text || data.output_text || '', output,
+		calls: output.filter(o => o.type === 'function_call'),
+		incomplete: data.status === 'incomplete', reason: data.incomplete_details?.reason || ''
+	};
 }
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || '*';
 
@@ -54,55 +90,53 @@ const MAX_ACTIONS = 20;
 
 const TASK_CHANGES_TOOL = {
 	type: 'function',
-	function: {
-		name: 'propose_task_changes',
-		description: 'Propose creating, updating or deleting tasks. The user reviews the proposal before it is applied.',
-		parameters: {
-			type: 'object',
-			properties: {
-				message: { type: 'string', description: 'One short, friendly line introducing the proposed changes.' },
-				actions: {
-					type: 'array',
-					items: {
-						type: 'object',
-						properties: {
-							type: { type: 'string', enum: ['create', 'update', 'delete'] },
-							id: { type: 'string', description: 'Existing task id. Required for update and delete.' },
-							name: { type: 'string', description: 'Task title. Required for create.' },
-							frequency: { type: 'string', enum: FREQUENCIES },
-							weekdays: { type: 'array', items: { type: 'integer', minimum: 0, maximum: 6 }, description: 'Only for weekly tasks.' },
-							day_of_month: { type: 'integer', minimum: 1, maximum: 31, description: 'Only for monthly tasks.' },
-							end_date: { type: 'string', description: 'YYYY-MM-DD. Only for one-time tasks.' },
-							status: { type: 'string', enum: TASK_STATUSES },
-							tags: { type: 'array', items: { type: 'string' }, description: 'Names of existing tags.' }
-						},
-						required: ['type']
-					}
+	strict: false, // most fields are optional
+	name: 'propose_task_changes',
+	description: 'Propose creating, updating or deleting tasks. The user reviews the proposal before it is applied.',
+	parameters: {
+		type: 'object',
+		properties: {
+			message: { type: 'string', description: 'One short, friendly line introducing the proposed changes.' },
+			actions: {
+				type: 'array',
+				items: {
+					type: 'object',
+					properties: {
+						type: { type: 'string', enum: ['create', 'update', 'delete'] },
+						id: { type: 'string', description: 'Existing task id. Required for update and delete.' },
+						name: { type: 'string', description: 'Task title. Required for create.' },
+						frequency: { type: 'string', enum: FREQUENCIES },
+						weekdays: { type: 'array', items: { type: 'integer', minimum: 0, maximum: 6 }, description: 'Only for weekly tasks.' },
+						day_of_month: { type: 'integer', minimum: 1, maximum: 31, description: 'Only for monthly tasks.' },
+						end_date: { type: 'string', description: 'YYYY-MM-DD. Only for one-time tasks.' },
+						status: { type: 'string', enum: TASK_STATUSES },
+						tags: { type: 'array', items: { type: 'string' }, description: 'Names of existing tags.' }
+					},
+					required: ['type']
 				}
-			},
-			required: ['message', 'actions']
-		}
+			}
+		},
+		required: ['message', 'actions']
 	}
 };
 
 // Saving an agreed plan lets the coach follow up on it in later chats.
 const SAVE_PLAN_TOOL = {
 	type: 'function',
-	function: {
-		name: 'save_plan',
-		description: 'Save the plan the user just agreed to (or cancel the active one) so you can follow up on it in later chats. Only call this after the user clearly agrees.',
-		parameters: {
-			type: 'object',
-			properties: {
-				message: { type: 'string', description: 'One short, warm line confirming the plan is saved.' },
-				title: { type: 'string', description: 'Short plan name, e.g. "3-month reset".' },
-				summary: { type: 'string', description: 'Compact plan: each phase with its dates and its measurable targets on real tasks. Under 1200 characters.' },
-				start_date: { type: 'string', description: 'YYYY-MM-DD' },
-				end_date: { type: 'string', description: 'YYYY-MM-DD' },
-				cancel: { type: 'boolean', description: 'True to cancel the active plan instead of saving one.' }
-			},
-			required: ['message']
-		}
+	strict: false, // most fields are optional
+	name: 'save_plan',
+	description: 'Save the plan the user just agreed to (or cancel the active one) so you can follow up on it in later chats. Only call this after the user clearly agrees.',
+	parameters: {
+		type: 'object',
+		properties: {
+			message: { type: 'string', description: 'One short, warm line confirming the plan is saved.' },
+			title: { type: 'string', description: 'Short plan name, e.g. "3-month reset".' },
+			summary: { type: 'string', description: 'Compact plan: each phase with its dates and its measurable targets on real tasks. Under 1200 characters.' },
+			start_date: { type: 'string', description: 'YYYY-MM-DD' },
+			end_date: { type: 'string', description: 'YYYY-MM-DD' },
+			cancel: { type: 'boolean', description: 'True to cancel the active plan instead of saving one.' }
+		},
+		required: ['message']
 	}
 };
 
@@ -116,7 +150,6 @@ function sanitizePlan(raw) {
 }
 
 // Plans deserve the strongest model; everything else stays on the chat model.
-const PLAN_MODEL = process.env.OPENAI_PLAN_MODEL || 'gpt-4.1';
 const isPlanRequest = text => /\b(plan\w*|program\w*|roadmap|schedule me|hedef\w*|goal\w*|yol haritas\w*)\b|\b\d+\s*(-\s*)?(ay|aylık|month|months|hafta|haftalık|week|weeks)\b/i.test(String(text || ''));
 
 // Keep only well-formed proposals, whatever the model returned.
@@ -180,17 +213,20 @@ async function consumeQuota(userId, limit) {
 // ---- Long-term memory (ai_memory table; service-role only) ----
 // A compact, evolving profile of the user that is injected into the system
 // prompt every session, so the assistant "remembers" across chats/devices.
+// Returns '' for a user without memory, and null when it could not be read:
+// callers must not write then, or they would replace the real memory.
 
 async function getMemory(userId) {
-	if (!SUPABASE_SERVICE_ROLE_KEY) return '';
+	if (!SUPABASE_SERVICE_ROLE_KEY) return null;
 	try {
 		const resp = await fetch(`${SUPABASE_URL}/rest/v1/ai_memory?user_id=eq.${userId}&select=notes`, {
 			headers: { apikey: SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` }
 		});
-		if (!resp.ok) return '';
+		if (!resp.ok) { console.error('Memory read failed:', resp.status); return null; }
 		const rows = await resp.json();
-		return (Array.isArray(rows) && rows[0] && rows[0].notes) ? rows[0].notes : '';
-	} catch { return ''; }
+		if (!Array.isArray(rows)) return null;
+		return rows[0]?.notes || '';
+	} catch { return null; }
 }
 
 async function saveMemory(userId, notes) {
@@ -211,23 +247,13 @@ async function saveMemory(userId, notes) {
 
 // Merge durable facts from the latest exchange into the user's memory.
 async function updateMemory(apiKey, userId, prevNotes, userMsg, assistantReply) {
+	if (prevNotes === null) return; // could not be read: keep what is stored
 	try {
 		const sys = `You maintain a concise long-term memory about a user of a habit-tracking app, based on their coaching chats. Merge any durable facts from the latest exchange (goals, motivations, recurring struggles, preferences, constraints, notable wins) into the existing memory. Keep it under 180 words as short bullet points. Drop anything stale, redundant, or trivial. Do NOT include day-to-day task stats (the app already provides those live). Output ONLY the updated memory text, no preamble.`;
 		const user = `EXISTING MEMORY:\n${prevNotes || '(empty)'}\n\nLATEST EXCHANGE:\nUser: ${userMsg}\nAssistant: ${assistantReply}\n\nUpdated memory:`;
-		const resp = await fetch('https://api.openai.com/v1/chat/completions', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-			body: JSON.stringify({
-				model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
-				messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
-				max_tokens: 350,
-				temperature: 0.2
-			})
-		});
-		if (!resp.ok) return;
-		const data = await resp.json();
-		const notes = data.choices?.[0]?.message?.content?.trim();
-		if (notes) await saveMemory(userId, notes);
+		const r = await askOpenAI(apiKey, { model: LIGHT_MODEL, input: [{ role: 'developer', content: sys }, { role: 'user', content: user }], effort: 'none', maxTokens: 600 });
+		// A cut-off answer would drop the end of the memory.
+		if (r.ok && !r.incomplete && r.text) await saveMemory(userId, r.text);
 	} catch { /* best-effort; never blocks the chat */ }
 }
 
@@ -383,18 +409,14 @@ ${world.text}
 USER'S TASK DATA:
 ${taskContext || 'No task data available.'}${memory ? `\n\nWHAT YOU REMEMBER ABOUT THEM (may be outdated):\n${memory}` : ''}`;
 	try {
-		const response = await openaiChat(apiKey, {
+		const r = await askOpenAI(apiKey, {
 			model: CHAT_MODEL,
-			messages: [{ role: 'system', content: system }, { role: 'user', content: '(The user opened the coach chat.)' }],
-			max_tokens: 160,
-			temperature: 0.85
+			input: [{ role: 'developer', content: system }, { role: 'user', content: '(The user opened the coach chat.)' }],
+			effort: 'none',
+			maxTokens: 300
 		});
-		if (!response.ok) {
-			console.error('Greeting OpenAI error:', response.status, await response.text().catch(() => ''));
-			return res.status(502).json({ error: 'The AI assistant is temporarily unavailable. Please try again shortly.', code: 'ai_unavailable', upstream: response.status });
-		}
-		const data = await response.json();
-		const reply = String(data.choices?.[0]?.message?.content || '').trim().slice(0, 600);
+		if (!r.ok) return res.status(502).json({ error: 'The AI assistant is temporarily unavailable. Please try again shortly.', code: 'ai_unavailable', upstream: r.status });
+		const reply = r.text.slice(0, 600);
 		if (!reply) return res.status(502).json({ error: 'No response', code: 'ai_unavailable' });
 		return res.status(200).json({ reply });
 	} catch (err) {
@@ -409,7 +431,7 @@ ${taskContext || 'No task data available.'}${memory ? `\n\nWHAT YOU REMEMBER ABO
 // does a web-search model look things up and return a few concrete options.
 // Habits like "drink water" or "call mom" get nothing and cost no quota.
 const IDEAS_DAILY_LIMIT = parseInt(process.env.AI_IDEAS_DAILY_LIMIT || '10', 10);
-const IDEAS_MODEL = process.env.OPENAI_IDEAS_MODEL || 'gpt-4.1-mini';
+const IDEAS_MODEL = modelFrom('OPENAI_IDEAS_MODEL', LIGHT_MODEL);
 
 // A stable, separate ai_usage key per feature (uuid-shaped hash), so each has its own daily cap.
 async function featureQuotaId(feature, userId) {
@@ -450,44 +472,27 @@ async function webSearchText(apiKey, instructions, { place, timezone, country },
 	if (timezone) location.timezone = timezone;
 	if (country) location.country = country;
 	if (place) location.city = place;
-	const send = toolType => fetch('https://api.openai.com/v1/responses', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-		body: JSON.stringify({
-			model: IDEAS_MODEL,
-			tools: [{ type: toolType, search_context_size: contextSize, user_location: location }],
-			input: instructions,
-			max_output_tokens: maxTokens
-		})
+	const r = await askOpenAI(apiKey, {
+		model: IDEAS_MODEL,
+		input: instructions,
+		tools: [{ type: 'web_search', search_context_size: contextSize, user_location: location }],
+		maxTokens
 	});
-	let resp = await send('web_search');
-	if (!resp.ok && resp.status !== 401) {
-		console.error('web_search rejected, trying preview tool:', resp.status, await resp.text().catch(() => ''));
-		resp = await send('web_search_preview');
-	}
-	if (!resp.ok) {
-		console.error('Web search error:', resp.status, await resp.text().catch(() => ''));
-		return null;
-	}
-	const data = await resp.json();
-	const message = (data.output || []).filter(o => o.type === 'message').pop();
-	const part = (message?.content || []).find(c => c.type === 'output_text');
-	return { text: part?.text || data.output_text || '', status: data.status, reason: data.incomplete_details?.reason || '' };
+	return r.ok ? { text: r.text, status: r.incomplete ? 'incomplete' : 'completed', reason: r.reason } : null;
 }
 
 // ---- Web search from the coach chat (tool: search_web) ----
 const SEARCH_WEB_TOOL = {
 	type: 'function',
-	function: {
-		name: 'search_web',
-		description: 'Search the web for concrete, current options: tickets, matches, concerts, events, venues, classes, courses, products, restaurants, trips, services. Use it before recommending anything specific out in the world.',
-		parameters: {
-			type: 'object',
-			properties: {
-				query: { type: 'string', description: 'A focused search query in the most useful language for the place (e.g. Turkish for Istanbul), including the city and time frame when relevant.' }
-			},
-			required: ['query']
-		}
+	strict: false, // most fields are optional
+	name: 'search_web',
+	description: 'Search the web for concrete, current options: tickets, matches, concerts, events, venues, classes, courses, products, restaurants, trips, services. Use it before recommending anything specific out in the world.',
+	parameters: {
+		type: 'object',
+		properties: {
+			query: { type: 'string', description: 'A focused search query in the most useful language for the place (e.g. Turkish for Istanbul), including the city and time frame when relevant.' }
+		},
+		required: ['query']
 	}
 };
 
@@ -516,16 +521,14 @@ Say yes (research=true) only when the task involves finding or choosing somethin
 Say no for routines and habits (exercise sets, drinking water, prayer, medicine, reading, studying, journaling), simple personal actions (call someone, pay a bill, clean the house, reply to an email), work items, and anything too vague or private to search usefully.
 If yes, write a short search query in the task's language that would find concrete options${place ? ` near ${place}` : ''}.
 Reply with JSON only: {"research": true|false, "query": "..."}`;
-	const resp = await openaiChat(apiKey, {
-		model: FALLBACK_MODEL,
-		messages: [{ role: 'system', content: system }, { role: 'user', content: `Task: ${name}${tags ? `\nTags: ${tags}` : ''}` }],
-		max_tokens: 80,
-		temperature: 0,
-		response_format: { type: 'json_object' }
+	const r = await askOpenAI(apiKey, {
+		model: LIGHT_MODEL,
+		input: [{ role: 'developer', content: system }, { role: 'user', content: `Task: ${name}${tags ? `\nTags: ${tags}` : ''}` }],
+		effort: 'none',
+		maxTokens: 150
 	});
-	if (!resp.ok) return null;
-	const data = await resp.json();
-	const out = parseJsonObject(data.choices?.[0]?.message?.content);
+	if (!r.ok) return null;
+	const out = parseJsonObject(r.text);
 	if (!out || out.research !== true) return { research: false };
 	return { research: true, query: String(out.query || name).slice(0, 200) };
 }
@@ -670,28 +673,27 @@ Reply with JSON only, no prose and no markdown: {"picks":[{"interest":"...","tit
 // The coach saves what the user enjoys, so weekly picks can follow their taste.
 const SAVE_INTERESTS_TOOL = {
 	type: 'function',
-	function: {
-		name: 'save_interests',
-		description: 'Add, refine or remove the user\'s interests (things they enjoy doing in their free time). Used to find weekly picks for them. Call it when the user clearly says they enjoy (or no longer enjoy) something, or agrees to save it.',
-		parameters: {
-			type: 'object',
-			properties: {
-				message: { type: 'string', description: 'One short, warm line confirming what you saved.' },
-				add: {
-					type: 'array',
-					items: {
-						type: 'object',
-						properties: {
-							label: { type: 'string', description: 'Short interest name in the user\'s language, e.g. "Cinema". Reuse an existing label to refine it.' },
-							detail: { type: 'string', description: 'Their taste within it, e.g. "sci-fi, original language".' }
-						},
-						required: ['label']
-					}
-				},
-				remove: { type: 'array', items: { type: 'string' }, description: 'Labels of existing interests to drop.' }
+	strict: false, // most fields are optional
+	name: 'save_interests',
+	description: 'Add, refine or remove the user\'s interests (things they enjoy doing in their free time). Used to find weekly picks for them. Call it when the user clearly says they enjoy (or no longer enjoy) something, or agrees to save it.',
+	parameters: {
+		type: 'object',
+		properties: {
+			message: { type: 'string', description: 'One short, warm line confirming what you saved.' },
+			add: {
+				type: 'array',
+				items: {
+					type: 'object',
+					properties: {
+						label: { type: 'string', description: 'Short interest name in the user\'s language, e.g. "Cinema". Reuse an existing label to refine it.' },
+						detail: { type: 'string', description: 'Their taste within it, e.g. "sci-fi, original language".' }
+					},
+					required: ['label']
+				}
 			},
-			required: ['message']
-		}
+			remove: { type: 'array', items: { type: 'string' }, description: 'Labels of existing interests to drop.' }
+		},
+		required: ['message']
 	}
 };
 
@@ -760,13 +762,14 @@ export default async function handler(req, res) {
 
 	// Long-term memory only applies to normal chat (not the reschedule JSON call).
 	const isChat = !(responseFormat && responseFormat.type === 'json_object');
-	const lastUserText = (messages.filter(m => m.role === 'user').pop() || {}).content || '';
-	const planRequest = isChat && isPlanRequest(lastUserText);
-	const memory = isChat ? await getMemory(user.id) : '';
+	// The reply to a plan ("yes, save it") belongs to the plan too.
+	const planRequest = isChat && messages.filter(m => m.role === 'user').slice(-2).some(m => isPlanRequest(m.content));
+	const memory = isChat ? await getMemory(user.id) : null;
 
 	const world = isChat ? await worldContext(req, body, memory) : { text: 'Not needed.', loc: null };
 
-	const systemPrompt = `${PERSONA}
+	const language = LANGUAGE_NAMES[body.language] || 'English';
+	const systemPrompt = jsonMode ? `You are a careful planning assistant inside a personal planner app. Do exactly what the user message asks and reply with one valid JSON object only: no prose, no markdown. Write human-readable values (such as "reason") in ${language}; keep JSON keys in English.` : `${PERSONA}
 
 HOW YOU SEE THEM
 The user's tiles are a map of their mind: what they care about, what they promised themselves, and how their days really go. Read it as one position. Before answering, take in the whole position: are they present or have they drifted away (see USAGE), which areas are collapsing and which are holding, what matters most for their life, and which single move would change the game. Weigh areas by what matters in a life: health, body and wellbeing first; then family and the people they love; then work and projects; then hobbies and nice-to-haves. The user can override this order.
@@ -849,75 +852,70 @@ USER'S TASK DATA:
 ${taskContext || 'No task data available.'}${memory ? `\n\nLONG-TERM MEMORY ABOUT THIS USER (learned from past chats — durable context, may be outdated; the task data above is authoritative for current stats):\n${memory}` : ''}`;
 
 	try {
-		const model = jsonMode ? FALLBACK_MODEL : (planRequest ? PLAN_MODEL : CHAT_MODEL);
-		const baseTools = [TASK_CHANGES_TOOL, SAVE_PLAN_TOOL, SAVE_INTERESTS_TOOL];
-		const ask = (msgs, tools) => openaiChat(apiKey, {
-			model,
-			messages: msgs,
-			max_tokens: 1500,
-			temperature: jsonMode ? 0.5 : 0.7,
-			// Auto-reschedule uses strict JSON; chat can propose task changes and search the web.
-			...(jsonMode ? { response_format: { type: 'json_object' } } : { tools, tool_choice: 'auto' })
-		});
-		const unavailable = async response => {
-			const errData = await response.json().catch(() => ({}));
-			console.error('OpenAI error:', response.status, errData);
+		const unavailable = r => {
+			if (r.ok) console.error('Empty or cut-off reply:', r.reason);
 			// Never forward OpenAI's status: its 429 would look like the user's own quota.
-			return res.status(502).json({ error: 'The AI assistant is temporarily unavailable. Please try again shortly.', code: 'ai_unavailable', upstream: response.status });
+			return res.status(502).json({ error: 'The AI assistant is temporarily unavailable. Please try again shortly.', code: 'ai_unavailable', upstream: r.status });
 		};
-		const convo = [{ role: 'system', content: systemPrompt }, ...messages];
-		let response = await ask(convo, [...baseTools, SEARCH_WEB_TOOL]);
-		if (!response.ok) return unavailable(response);
-		let data = await response.json();
+		const convo = [{ role: 'developer', content: systemPrompt }, ...messages];
+
+		// Auto-reschedule: plain JSON, no tools.
+		if (jsonMode) {
+			const r = await askOpenAI(apiKey, { model: LIGHT_MODEL, input: convo, maxTokens: 6000 });
+			if (!r.ok || !r.text || r.incomplete) return unavailable(r);
+			const out = parseJsonObject(r.text);
+			return res.status(200).json({ reply: out ? JSON.stringify(out) : r.text });
+		}
+
+		const baseTools = [TASK_CHANGES_TOOL, SAVE_PLAN_TOOL, SAVE_INTERESTS_TOOL];
+		const ask = (input, tools) => askOpenAI(apiKey, { model: planRequest ? PLAN_MODEL : CHAT_MODEL, input, tools, maxTokens: 4000 });
+		let r = await ask(convo, [...baseTools, SEARCH_WEB_TOOL]);
+		if (!r.ok) return unavailable(r);
 
 		// The coach asked to search: run it (web-search quota), hand back the digest, ask again.
-		const firstMsg = data.choices?.[0]?.message;
-		const searchCalls = (firstMsg?.tool_calls || []).filter(c => c.function?.name === 'search_web');
-		if (!jsonMode && searchCalls.length) {
+		const searchCalls = r.calls.filter(c => c.name === 'search_web');
+		if (searchCalls.length) {
 			const quota = await consumeQuota(await ideasQuotaId(user.id), isPremium ? IDEAS_DAILY_LIMIT * 4 : IDEAS_DAILY_LIMIT);
 			const loc = world.loc;
 			const results = [];
-			for (const call of firstMsg.tool_calls) {
+			for (const call of r.calls) {
 				let content = 'Not run.';
-				if (call.function?.name === 'search_web' && call === searchCalls[0]) {
+				if (call === searchCalls[0]) {
 					let query = '';
-					try { query = String(JSON.parse(call.function.arguments || '{}').query || '').slice(0, 300); } catch { /* empty query */ }
+					try { query = String(JSON.parse(call.arguments || '{}').query || '').slice(0, 300); } catch { /* empty query */ }
 					content = !quota || !quota.allowed
 						? 'Web search limit reached for today. Tell the user, and suggest where to look instead.'
 						: query ? await coachSearch(apiKey, query, loc, loc.today, body.language) : 'No query given.';
 				}
-				results.push({ role: 'tool', tool_call_id: call.id, content });
+				results.push({ type: 'function_call_output', call_id: call.call_id, output: content });
 			}
-			response = await ask([...convo, { role: 'assistant', content: firstMsg.content || null, tool_calls: firstMsg.tool_calls }, ...results], baseTools);
-			if (!response.ok) return unavailable(response);
-			data = await response.json();
+			r = await ask([...convo, ...r.output, ...results], baseTools);
+			if (!r.ok) return unavailable(r);
 		}
-		const toolCalls = data.choices?.[0]?.message?.tool_calls || [];
-		if (toolCalls.length) {
+		if (!r.text && !r.calls.length) return unavailable(r);
+		if (r.calls.length) {
 			let reply = '', actions = [], plan = null, interests = null;
-			for (const call of toolCalls) {
+			for (const call of r.calls) {
 				let args = {};
-				try { args = JSON.parse(call.function?.arguments || '{}'); } catch { /* treated as nothing valid */ }
+				try { args = JSON.parse(call.arguments || '{}'); } catch { /* treated as nothing valid */ }
 				const msg = typeof args.message === 'string' ? args.message.slice(0, 500) : '';
-				if (call.function?.name === 'propose_task_changes') { actions = actions.concat(sanitizeActions(args.actions)); reply = reply || msg; }
-				else if (call.function?.name === 'save_plan') { plan = sanitizePlan(args) || plan; reply = reply || msg; }
-				else if (call.function?.name === 'save_interests') {
+				if (call.name === 'propose_task_changes') { actions = actions.concat(sanitizeActions(args.actions)); reply = reply || msg; }
+				else if (call.name === 'save_plan') { plan = sanitizePlan(args) || plan; reply = reply || msg; }
+				else if (call.name === 'save_interests') {
 					const add = sanitizeInterests(args.add), remove = (Array.isArray(args.remove) ? args.remove : []).filter(x => typeof x === 'string').map(x => x.slice(0, 40)).slice(0, MAX_INTERESTS);
 					if (add.length || remove.length) interests = { add, remove };
 					reply = reply || msg;
 				}
 			}
-			const content = data.choices?.[0]?.message?.content;
-			if (typeof content === 'string' && content.trim()) reply = content.slice(0, 6000) + (reply ? '\n\n' + reply : '');
+			if (r.text) reply = r.text.slice(0, 6000) + (reply ? '\n\n' + reply : '');
+			// Cut off in the middle of a proposal: say so instead of showing an empty reply.
+			if (r.incomplete && !reply && !actions.length && !plan && !interests) return unavailable(r);
 			return res.status(200).json({ reply, actions: actions.slice(0, MAX_ACTIONS), ...(plan ? { plan } : {}), ...(interests ? { interests } : {}) });
 		}
-		const reply = data.choices?.[0]?.message?.content || 'No response from AI.';
 		// Fold durable facts from this exchange into the user's long-term memory.
-		if (isChat) {
-			const lastUser = [...messages].reverse().find(m => m.role === 'user');
-			await updateMemory(apiKey, user.id, memory, lastUser ? lastUser.content : '', reply);
-		}
-		return res.status(200).json({ reply });
+		const lastUser = messages.filter(m => m.role === 'user').pop();
+		await updateMemory(apiKey, user.id, memory, lastUser ? lastUser.content : '', r.text);
+		return res.status(200).json({ reply: r.text });
 	} catch (err) {
 		console.error('AI handler error:', err);
 		return res.status(500).json({ error: 'Internal server error' });
