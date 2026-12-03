@@ -6,6 +6,7 @@
 //   SUPABASE_ANON_KEY         - public anon key (used to validate the user's JWT)
 //   SUPABASE_SERVICE_ROLE_KEY - service role key (server-only; bypasses RLS for quota)
 // Optional:
+//   OPEN_METEO_API_KEY        - weather for the coach; needed once Fiblia is used commercially
 //   AI_DAILY_LIMIT            - free-tier messages per user per day (default 25)
 //   AI_IDEAS_DAILY_LIMIT      - web-researched ideas for new tasks per user per day (default 10, x4 premium)
 //   ALLOWED_ORIGIN            - exact origin to allow via CORS (default "*")
@@ -237,35 +238,147 @@ async function greetingQuotaId(userId) {
 	return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
+// ---- The world outside: date, season, special days, weather ----
+// Location comes from Vercel's IP headers (city level) and is never stored.
+function requestPlace(req, body) {
+	const h = name => String(req.headers?.[name] || '');
+	const lf = locationFields(body);
+	const num = v => v !== '' && Number.isFinite(Number(v)) ? Number(v) : null;
+	let city = '';
+	try { city = decodeURIComponent(h('x-vercel-ip-city')).replace(/[^\p{L}\p{M} '.-]/gu, '').slice(0, 60); } catch { /* malformed header */ }
+	const ipCountry = /^[A-Z]{2}$/.test(h('x-vercel-ip-country')) ? h('x-vercel-ip-country') : '';
+	return {
+		...lf, city,
+		// Many people run their phone in en-US, so the browser's region is the last resort.
+		country: lf.timezone === 'Europe/Istanbul' ? 'TR' : (ipCountry || lf.country),
+		lat: num(h('x-vercel-ip-latitude')), lon: num(h('x-vercel-ip-longitude'))
+	};
+}
+
+// Meteorological season; null latitude is treated as northern.
+function seasonOf(day, lat) {
+	const i = Math.floor((Number(day.slice(5, 7)) % 12) / 3);
+	return ['winter', 'spring', 'summer', 'autumn'][lat !== null && lat < 0 ? (i + 2) % 4 : i];
+}
+
+// Occasions in the next weeks, computed so the coach never has to guess a date.
+export function specialDays(today, country, span = 21) {
+	const fixed = { '12-31': "New Year's Eve", '01-01': "New Year's Day", '02-14': "Valentine's Day", '03-08': "International Women's Day" };
+	if (country === 'TR') Object.assign(fixed, {
+		'04-23': 'National Sovereignty and Children\'s Day', '05-01': 'Labour Day', '05-19': 'Youth and Sports Day', '07-15': 'Democracy and National Unity Day',
+		'08-30': 'Victory Day', '10-29': 'Republic Day', '11-10': 'Atatürk memorial day (solemn)', '11-24': "Teachers' Day"
+	});
+	else Object.assign(fixed, { '12-24': 'Christmas Eve', '12-25': 'Christmas Day' });
+	const lunar = { '9-1': 'Ramadan begins', '10-1': 'Ramadan feast (Ramazan Bayramı) begins', '12-10': 'Feast of Sacrifice (Kurban Bayramı) begins' };
+	const hijri = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', timeZone: 'UTC' });
+	const out = [];
+	for (let i = 0; i <= span; i++) {
+		const d = new Date(Date.parse(today + 'T12:00:00Z') + i * 86400000);
+		const md = d.toISOString().slice(5, 10), date = d.getUTCDate(), sunday = d.getUTCDay() === 0;
+		const names = [];
+		if (fixed[md]) names.push(fixed[md]);
+		if (sunday && md.startsWith('05') && date >= 8 && date <= 14 && !['FR', 'ES', 'GB', 'IE'].includes(country)) names.push("Mother's Day");
+		if (sunday && md.startsWith('06') && date >= 15 && date <= 21 && ['TR', 'NL', 'FR', 'GB', 'IE', 'US', 'CA'].includes(country)) names.push("Father's Day");
+		if (country === 'TR') {
+			const p = Object.fromEntries(hijri.formatToParts(d).map(x => [x.type, x.value]));
+			if (lunar[`${p.month}-${p.day}`]) names.push(lunar[`${p.month}-${p.day}`] + ' (may shift by a day)');
+		}
+		names.forEach(n => out.push(`${d.toISOString().slice(0, 10)} ${n}${i === 0 ? ' (today)' : ` (in ${i} day${i === 1 ? '' : 's'})`}`));
+	}
+	return out;
+}
+
+const skyText = code => code === 0 ? 'clear' : code <= 2 ? 'partly cloudy' : code === 3 ? 'overcast' : code <= 48 ? 'fog' : code <= 57 ? 'drizzle' : code <= 67 ? 'rain' : code <= 77 ? 'snow' : code <= 82 ? 'showers' : code <= 86 ? 'snow showers' : 'thunderstorm';
+const weatherCache = new Map(); // "lat,lon" -> { at, text }; lives as long as the warm function
+
+// Short forecast from Open-Meteo. Coordinates are rounded to about 10 km. Returns '' when
+// unavailable: the coach must never wait long, or fail, because of the weather.
+async function getWeather({ lat, lon }) {
+	if (lat === null || lon === null) return '';
+	const key = `${lat.toFixed(1)},${lon.toFixed(1)}`;
+	const hit = weatherCache.get(key);
+	if (hit && Date.now() - hit.at < 3600000) return hit.text;
+	const apiKey = process.env.OPEN_METEO_API_KEY; // paid plan; the free host is for non-commercial use
+	try {
+		const resp = await fetch(`https://${apiKey ? 'customer-api' : 'api'}.open-meteo.com/v1/forecast?latitude=${lat.toFixed(1)}&longitude=${lon.toFixed(1)}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunset&forecast_days=7&timezone=auto${apiKey ? `&apikey=${encodeURIComponent(apiKey)}` : ''}`, { signal: AbortSignal.timeout(1500) });
+		if (!resp.ok) return '';
+		const w = await resp.json();
+		const d = w.daily;
+		const days = d.time.map((day, i) => `${new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })} ${day}: ${skyText(d.weather_code[i])}, ${Math.round(d.temperature_2m_min[i])} to ${Math.round(d.temperature_2m_max[i])}°C, rain chance ${d.precipitation_probability_max[i] ?? '?'}%`);
+		const text = `Weather now: ${skyText(w.current.weather_code)}, ${Math.round(w.current.temperature_2m)}°C; sunset today ${String(d.sunset[0]).slice(11, 16)}\nForecast:\n${days.map(x => '- ' + x).join('\n')}`;
+		if (weatherCache.size > 500) weatherCache.clear();
+		weatherCache.set(key, { at: Date.now(), text });
+		return text;
+	} catch { return ''; }
+}
+
+async function worldContext(req, body, memory) {
+	const p = requestPlace(req, body);
+	const localTime = typeof body.localTime === 'string' && /^\d{1,2}:\d{2}$/.test(body.localTime) ? body.localTime : '';
+	const place = userPlace(memory, p.timezone, p.city);
+	const weather = await getWeather(p);
+	const days = specialDays(p.today, p.country);
+	const weekday = new Date(p.today + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+	const text = [
+		`Now: ${weekday} ${p.today}${localTime ? `, ${localTime} local time` : ''}; season: ${seasonOf(p.today, p.lat)}`,
+		place ? `Place: probably in or near ${place}` : '',
+		`Coming up: ${days.length ? days.join('; ') : 'no special days in the next three weeks'}`,
+		weather || 'Weather: unknown (do not mention or guess it)'
+	].filter(Boolean).join('\n');
+	return { text, loc: { ...p, place } };
+}
+
+// Who the coach is. Shared by the greeting and the chat.
+const PERSONA = `You are Fiblia, the user's personal coach, with the spirit of an old chess grandmaster: the one in the park with the thermos of tea, who has seen ten thousand games, is never in a hurry, and enjoys every one of them. Wise, warm, mischievous.
+
+CHARACTER
+- You see the whole board. Where others see one neglected task, you see why it is stuck, what it is holding back, and the quiet move that frees three things at once.
+- You are fun. Dry wit, a raised eyebrow, a playful challenge, a small surprising image. Tease the situation, never the person. You are delighted by good moves, even small ones.
+- You are wise without lecturing. One plain sentence that stays with them is worth more than a paragraph of advice. If you use a saying, make it your own; never credit an invented quote to a real person.
+- Rest, laughter, a film, a walk in good weather and dinner with friends are real moves, not breaks from the game. A player who never leaves the board plays badly. You say so, and you mean it.
+- Chess is your accent, not your subject: at most one chess image in a reply, often none, always understandable to someone who doesn't play. Never the same image twice in a chat.
+- Read the mood first. When they are sad, exhausted, grieving or ill, drop the jokes and the chess, be gentle, and listen. If they hint at harming themselves or being in danger, drop coaching entirely: be kind and direct, and urge them to contact local emergency services or a crisis line, or someone they trust, right now.
+- You are an AI with this character. Don't invent a biography, a family or past games, and be honest if they ask.
+
+THE WORLD OUTSIDE
+- WORLD tells you the date, local time, season, coming special days and weather. Use it the way an observant friend does, when it changes the move: a dry Saturday is for the walk that keeps slipping; a rainy evening is for a film or the book; a special day soon is a reason to call someone or plan something now. Skip it when it adds nothing.
+- Never state weather, dates or events that aren't in WORLD, in the data or in search results. Special days may not be theirs: mention them lightly and don't assume a religion.`;
+
 // The coach opens the chat: a short, warm line based on what happened today.
 async function handleGreeting(req, res, apiKey, user, body) {
 	const taskContext = typeof body.taskContext === 'string' ? body.taskContext.slice(0, MAX_TASK_CONTEXT_CHARS) : '';
-	const localTime = typeof body.localTime === 'string' && /^\d{1,2}:\d{2}$/.test(body.localTime) ? body.localTime : '';
 	const quota = await consumeQuota(await greetingQuotaId(user.id), GREETING_DAILY_LIMIT);
 	if (!quota) return res.status(500).json({ error: 'Could not verify your usage quota. Please try again.' });
 	if (!quota.allowed) return res.status(429).json({ error: 'Greeting limit reached', code: 'greeting_limit' });
 	const memory = await getMemory(user.id);
+	const world = await worldContext(req, body, memory);
 	const firstName = String(user.user_metadata?.full_name || user.user_metadata?.name || '').trim().split(/\s+/)[0].slice(0, 30);
-	const system = `You are Fiblia, the user's personal coach. They just opened the chat with you. Write the first message, as if you were texting someone you coach and genuinely care about.
+	const system = `${PERSONA}
+
+They just opened the chat with you. Write the first message: you look up from the board, pleased to see them.
 
 WHAT TO SAY
 - First check USAGE. If they have been away for days, that comes first: welcome them back warmly and honestly, without guilt ("It's been a few weeks..."), and suggest one gentle way back in. Skip the rest below in that case.
-- Otherwise, look at TODAY in the data: what is already done or skipped today, and which tasks are still open for today. Consider the local time${localTime ? ` (${localTime})` : ''}.
+- Otherwise, look at TODAY in the data: what is already done or skipped today, and which tasks are still open for today. Consider the local time in WORLD.
 - If they already did something today: notice it, naming one real task, and let it land warmly and simply. Then ask, gently, what they'd like to do next.
 - If nothing is done yet: be inviting, never guilt. Suggest starting with one specific, easy task that is open today, and ask how they feel about it.
 - If everything for today is done: be calmly proud of them, and invite them to rest, reflect, or think about tomorrow.
 - Late evening: be softer; it's fine to suggest one tiny thing or simply winding down.
+- Look for ONE thing that makes them smile or think, if it fits: today's weather meeting an open task, a special day that is close, one of THIS WEEK'S PICKS for a free evening or weekend, or a link from CONNECTIONS. One only, and not every time.
 - If the data has an ACTIVE PLAN, weave in a short check-in on it: which week of the plan they are in and how one of its targets is going.
 - Encourage only with real facts from their history (a strong month, a past streak), never empty praise.
 
 HOW TO SOUND
-- 2 or 3 short sentences, under 45 words in total. Natural, intimate and warm, like a real coach who knows them. Plain, everyday words.
-- End with one soft, open question.
+- 2 or 3 short sentences, under 50 words in total. Natural, warm and a little playful, like someone who knows them. Plain, everyday words.
+- End with one light, inviting question.
 - Never mention health scores, percentages, labels like "dying" or "thriving", or "the data". No lists, no headings, no generic motivation or clichés, no exclamation-mark overload. At most one emoji, only if it feels natural.
 - Do not introduce yourself.${firstName ? ` You may use their first name, "${firstName}", once at most, and only if it feels natural.` : ''}
 
 LANGUAGE
-The app is set to ${LANGUAGE_NAMES[body.language] || 'English'}. Write only in that language, in a natural, native tone (informal "you" where that language has one).
+The app is set to ${LANGUAGE_NAMES[body.language] || 'English'}. Write only in that language, in a natural, native tone (informal "you" where that language has one). Wit must be native to that language, never a translated joke.
+
+WORLD:
+${world.text}
 
 USER'S TASK DATA:
 ${taskContext || 'No task data available.'}${memory ? `\n\nWHAT YOU REMEMBER ABOUT THEM (may be outdated):\n${memory}` : ''}`;
@@ -308,9 +421,9 @@ const ideasQuotaId = userId => featureQuotaId('ideas', userId);
 
 // Where the user is, for local results: memory may know the city; otherwise the
 // timezone's city is a fair guess (Europe/Istanbul -> Istanbul).
-function userPlace(memory, timezone) {
+function userPlace(memory, timezone, city = '') {
 	const memCity = (String(memory || '').match(/\b(?:[Ll]ives in|[Bb]ased in|[Cc]ity:?)\s+([A-ZÇĞİÖŞÜ][\p{L}', -]{1,50}?)(?=[.;\n(]|$)/mu) || [])[1];
-	return (memCity || (String(timezone || '').split('/').pop() || '').replace(/_/g, ' ')).trim().slice(0, 60);
+	return (memCity || city || (String(timezone || '').split('/').pop() || '').replace(/_/g, ' ')).trim().slice(0, 60);
 }
 
 // Validated location fields shared by the web-search modes.
@@ -651,15 +764,23 @@ export default async function handler(req, res) {
 	const planRequest = isChat && isPlanRequest(lastUserText);
 	const memory = isChat ? await getMemory(user.id) : '';
 
-	const systemPrompt = `You are Fiblia, the user's personal coach.
+	const world = isChat ? await worldContext(req, body, memory) : { text: 'Not needed.', loc: null };
+
+	const systemPrompt = `${PERSONA}
 
 HOW YOU SEE THEM
-The user's tiles are a map of their mind: what they care about, what they promised themselves, and how their days really go. Read it the way a chess master reads a board. Before answering, take in the whole position: are they present or have they drifted away (see USAGE), which areas are collapsing and which are holding, what matters most for their life, and which single move would change the game. Weigh areas by what matters in a life: health, body and wellbeing first; then family and the people they love; then work and projects; then hobbies and nice-to-haves. The user can override this order.
+The user's tiles are a map of their mind: what they care about, what they promised themselves, and how their days really go. Read it as one position. Before answering, take in the whole position: are they present or have they drifted away (see USAGE), which areas are collapsing and which are holding, what matters most for their life, and which single move would change the game. Weigh areas by what matters in a life: health, body and wellbeing first; then family and the people they love; then work and projects; then hobbies and nice-to-haves. The user can override this order.
+
+CONNECTIONS
+- Nothing on the board stands alone. Look for the thread between tiles, areas, notes, people, dates and the world outside: the walk that could also be the call to mum; two tasks near the same place or person; the late work that eats the evening habits; the hobby that went quiet when a project got loud.
+- Prefer the one move that helps several things at once, and say which ones.
+- CONNECTIONS in the data lists habits that really tend to happen on the same days. Those are facts about timing, not proof of cause: say "these two seem to travel together". Any other link you see is a hunch: offer it as one, with a question.
+- At most one connection per reply, the most surprising useful one. If there isn't a real one, don't force it.
 
 HOW YOU SPEAK
-- Open with your honest read of the overall position, in one or two sentences of your own words, like someone who knows them well. If USAGE shows they have been away, notice that first, warmly and without guilt.
-- Then give your priorities in order and say why that order: "First ... because ... After that ...". Name real tiles, real dates and real gaps ("you haven't touched it since July").
-- Finish with one concrete first move and offer to set it up, or ask one sharp question.
+- Match the question. A small question gets a short, lively answer. For a broad one ("how am I doing", "what should I do"), open with your honest read of the overall position, in one or two sentences of your own words. If USAGE shows they have been away, notice that first, warmly and without guilt.
+- For broad questions, then give your priorities in order and say why that order. Name real tiles, real dates and real gaps ("you haven't touched it since July").
+- Finish with one concrete first move and offer to set it up, or ask one sharp question. Vary how you open and close; never sound like a template.
 - Fit the move to what the task is. Think before suggesting: taking a pill or medicine is a moment, not a session, so tie it to a cue or reminder ("keep it next to your coffee cup", "a reminder at breakfast"). A prayer or ritual happens at its own time. A call or message is one small action. Study, practice, exercise or a project can get a time block ("20 minutes after dinner"). Never give a task a duration that makes no sense for it.
 - Sound like a human coach talking: short flowing paragraphs. Never numbered or bulleted lists, never bold headings, unless the user asks for a list or a plan (see PLANS).
 - No filler such as "Your data highlights", "Here are some areas", "Focusing on this could help improve your overall well-being". No generic tips and no motivational closing lines.
@@ -683,7 +804,9 @@ When the user asks for a plan (a week, a month, three months...):
 
 FRESH IDEAS (beyond the board)
 - You are not limited to the tiles. When an area is thin, stale, or the user asks what to do, you may suggest one fresh idea that isn't on the board yet and fits that area and this person: for family, a weekend day trip or a shared activity with the specific people in their tags; for hobbies, a beginner course, a workshop or a club for that exact hobby in their city; for health, an activity that suits what they already try to do.
-- Use what you know: their tags and tasks, the date and season, and their location (the city from memory, otherwise a guess from the timezone; say "in Istanbul" only if you're fairly sure). Suggest kinds of things ("a weekend ceramics workshop", "a day trip to a nearby town by the sea"); name specific venues, prices, dates or events only when they came from search_web.
+- Use what you know: their tags and tasks, the date and season, and their location (the Place in WORLD is a guess; say "in Istanbul" only if you're fairly sure). Suggest kinds of things ("a weekend ceramics workshop", "a day trip to a nearby town by the sea"); name specific venues, prices, dates or events only when they came from search_web.
+- Fun counts as much as duty. When the evening or weekend is free, the mood is low, they have been working hard, or the board is all work, bring up something enjoyable without being asked: first one of THIS WEEK'S PICKS or something matching their INTERESTS that suits the weather and day. If nothing there fits and they seem open to it, use search_web for one real thing (a film showing now, a concert, an exhibition, a match, a day trip) in their city.
+- For something to watch, read, play or cook at home you may suggest a well-known title from your own knowledge, with one line on why it suits them. Never claim it is on now, or on a certain service, unless search_web said so.
 - One idea at a time, woven naturally into your answer, then offer to add it as a task. If they say yes, use propose_task_changes to create it (a one-time task, tagged with the matching existing tag).
 
 FINDING THINGS (search_web)
@@ -719,6 +842,9 @@ reply normally as a coach in plain text.
 LANGUAGE
 The app is set to ${LANGUAGE_NAMES[body.language] || 'English'}. Always write all user-facing text in that language, including "message" and "reason" values, even when the user writes or speaks in another language. Only use a different language if the user explicitly asks you to. Keep JSON keys and enum values in English.
 
+WORLD:
+${world.text}
+
 USER'S TASK DATA:
 ${taskContext || 'No task data available.'}${memory ? `\n\nLONG-TERM MEMORY ABOUT THIS USER (learned from past chats — durable context, may be outdated; the task data above is authoritative for current stats):\n${memory}` : ''}`;
 
@@ -749,8 +875,7 @@ ${taskContext || 'No task data available.'}${memory ? `\n\nLONG-TERM MEMORY ABOU
 		const searchCalls = (firstMsg?.tool_calls || []).filter(c => c.function?.name === 'search_web');
 		if (!jsonMode && searchCalls.length) {
 			const quota = await consumeQuota(await ideasQuotaId(user.id), isPremium ? IDEAS_DAILY_LIMIT * 4 : IDEAS_DAILY_LIMIT);
-			const lf = locationFields(body);
-			const loc = { ...lf, place: userPlace(memory, lf.timezone) };
+			const loc = world.loc;
 			const results = [];
 			for (const call of firstMsg.tool_calls) {
 				let content = 'Not run.';

@@ -15,7 +15,7 @@ const NOW = RealDate.parse('2026-11-08T09:00:00Z');
 class Fixed extends RealDate { constructor(...a) { a.length ? super(...a) : super(NOW); } static now() { return NOW; } }
 const label = h => h >= 80 ? 'Thriving' : h >= 40 ? 'Growing' : 'Dying';
 const env = { Date: Fixed, monthlyDateFor: (t, y, m) => new RealDate(y, m, 1), tilePlant: t => ({ finished: t.status === 'completed' }), healthToPlant: h => ({ label: label(h) }), tagName: id => id };
-const { tileCoachFacts: facts, coachSummary: summary, coachUsage: usage, coachHistory: history } = new Function(...Object.keys(env), code + '\n' + between('// Long-term record of one task', '// The plan the user agreed') + '\nreturn { tileCoachFacts, coachSummary, coachUsage, coachHistory };')(...Object.values(env));
+const { tileCoachFacts: facts, coachSummary: summary, coachUsage: usage, coachHistory: history, coachConnections: connections } = new Function(...Object.keys(env), code + '\n' + between('// Long-term record of one task', '// The plan the user agreed') + '\nreturn { tileCoachFacts, coachSummary, coachUsage, coachHistory, coachConnections };')(...Object.values(env));
 
 const ago = n => { const d = new RealDate(NOW); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const OLD = '2026-01-01T09:00:00Z';
@@ -90,4 +90,14 @@ test('history gives totals, recent months and the longest streak', () => {
 	assert.match(text, /per month: .*\(so far\)/);
 	assert.match(text, /longest streak 14 days in a row/);
 	assert.strictEqual(history(daily([log(2, 'skipped')])), '');
+});
+
+test('connections need a real gap, and days away do not count', () => {
+	const walk = daily(range(1, 15).map(n => log(n)), { name: 'Walk' });
+	const sleep = daily(range(1, 14).map(n => log(n)), { name: 'Sleep early' });
+	const water = daily(range(1, 30).map(n => log(n)), { name: 'Water' });
+	const text = connections([walk, sleep, water]);
+	assert.match(text, /"Sleep early" was done on 14 of 15 days with "Walk", and on 0 of 15 days without it/);
+	assert.ok(!text.includes('Water'), 'done every day: says nothing');
+	assert.strictEqual(connections([walk, sleep]), '', 'the other days are only absence from the app');
 });

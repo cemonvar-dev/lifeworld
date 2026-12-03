@@ -8,7 +8,7 @@ process.env.OPENAI_API_KEY = 'x'; process.env.SUPABASE_URL = 'https://mock.test'
 process.env.SUPABASE_ANON_KEY = 'x'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'x';
 const tmp = join(tmpdir(), `fiblia-ai-${process.pid}.mjs`);
 writeFileSync(tmp, readFileSync(new URL('../api/ai.js', import.meta.url)));
-const { default: handler } = await import(pathToFileURL(tmp).href);
+const { default: handler, specialDays } = await import(pathToFileURL(tmp).href);
 const json = (b, status = 200) => ({ ok: status < 400, status, json: async () => b });
 let user, openaiStatus, calls, openaiMessage = { content: 'hi' };
 globalThis.fetch = async (url, opts) => {
@@ -128,4 +128,37 @@ openaiMessage = { content: 'hi' };
   r = await call({ messages: [{ role: 'user', content: '3 aylık bir program yap' }] });
   assert.strictEqual(r.ai.body.model, 'gpt-4.1');
   console.log('ok plans use the plan model and save_plan is validated');
+}
+
+// The coach knows the world outside: season, special days, weather from a coarse location.
+{
+  assert.match(specialDays('2026-12-20', 'TR').join(), /2026-12-31 New Year's Eve \(in 11 days\)/);
+  assert.ok(!specialDays('2026-12-20', 'TR').join().includes('Christmas')); assert.match(specialDays('2026-12-20', 'DE').join(), /Christmas Day/);
+  assert.match(specialDays('2027-02-01', 'TR').join(), /2027-02-08 Ramadan begins/);
+  assert.match(specialDays('2027-05-01', 'TR').join(), /2027-05-09 Mother's Day/);
+  const prev = globalThis.fetch;
+  let weatherUrl = '', weatherOk = true;
+  globalThis.fetch = async (url, opts) => {
+    if (!url.includes('open-meteo')) return prev(url, opts);
+    weatherUrl = url;
+    if (!weatherOk) throw new Error('timeout');
+    return json({ current: { temperature_2m: 7.8, weather_code: 3 }, daily: { time: ['2026-12-05'], weather_code: [61], temperature_2m_max: [7.4], temperature_2m_min: [5.1], precipitation_probability_max: [80], sunset: ['2026-12-05T17:35'] } });
+  };
+  const ask = async (lat, body = {}) => {
+    calls = []; user = { id: 'u1' };
+    const res = { setHeader() {}, status(c) { this.code = c; return this; }, json(o) { this.out = o; return this; } };
+    await handler({ method: 'POST', headers: { authorization: 'Bearer t', 'x-vercel-ip-city': '%C4%B0zmir', 'x-vercel-ip-country': 'TR', 'x-vercel-ip-latitude': lat, 'x-vercel-ip-longitude': '27.14321' }, body: { today: '2026-12-05', localTime: '19:30', timezone: 'Europe/Istanbul', ...body } }, res);
+    assert.strictEqual(res.code, 200);
+    return calls.find(c => c.url.includes('openai.com')).body.messages[0].content;
+  };
+  for (const body of [{ messages: hello }, { mode: 'greeting' }]) {
+    const prompt = await ask('38.41234', body);
+    assert.match(prompt, /Saturday 2026-12-05, 19:30 local time; season: winter/); assert.match(prompt, /near İzmir/);
+    assert.match(prompt, /overcast, 8°C/); assert.match(prompt, /Sat 2026-12-05: rain, 5 to 7°C, rain chance 80%/);
+  }
+  assert.match(weatherUrl, /latitude=38\.4&longitude=27\.1&/, 'location is rounded');
+  weatherOk = false;
+  assert.match(await ask('-33.9', { messages: hello }), /season: summer[\s\S]*Weather: unknown/);
+  globalThis.fetch = prev;
+  console.log('ok season, special days and weather reach the coach; weather failure is harmless');
 }

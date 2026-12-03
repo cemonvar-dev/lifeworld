@@ -11,8 +11,8 @@
 	const css = `
 	#coachFab{position:fixed;right:22px;bottom:22px;z-index:45;height:56px;padding:0 20px 0 7px;border-radius:999px;background:var(--lw-surface);border:1px solid var(--lw-brand-line);box-shadow:0 18px 44px rgba(76,62,140,.18);display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px;color:var(--lw-brand);transition:transform .18s,box-shadow .18s}
 	#coachFab:hover{transform:translateY(-2px);box-shadow:0 22px 50px rgba(76,62,140,.22)}
-	#coachFab .face{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#efe9ff,#e3f3ff);display:grid;place-items:center;font-size:19px;transition:transform .25s}
-	#coachFab.open .face{transform:rotate(90deg)}
+	#coachFab .face{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#efe9ff,#e3f3ff);display:grid;place-items:center;overflow:hidden;font-size:19px;transition:transform .25s}
+	#coachFab .face img{width:100%;height:100%;display:block}
 	#coachFab .dot{width:8px;height:8px;border-radius:50%;background:#f59aa0;display:none}
 	#coachFab.has-nudge .dot{display:block}
 	#coachNudge{position:fixed;right:22px;bottom:90px;z-index:45;width:min(300px,calc(100vw - 44px));background:var(--lw-surface);border:1px solid var(--lw-line);border-radius:18px 18px 6px 18px;box-shadow:0 18px 44px rgba(76,62,140,.16);padding:12px 36px 12px 14px;font-size:13.5px;line-height:1.45;color:var(--lw-ink);cursor:pointer;animation:coachIn .35s cubic-bezier(.2,.8,.2,1)}
@@ -30,6 +30,7 @@
 	@keyframes coachPanel{from{opacity:0;transform:translateY(10px) scale(.92)}to{opacity:1;transform:none}}
 	@media (prefers-reduced-motion:reduce){#coachFab,#coachNudge,#aiChatOverlay.lw-docked > div{animation:none!important;transition:none!important}}`;
 
+	const FACE = '<img src="styling/coach.svg?v=1" alt="">';
 	const overlay = () => document.getElementById('aiChatOverlay');
 	const isOpen = () => !overlay().classList.contains('hidden');
 
@@ -39,7 +40,7 @@
 		const open = isOpen();
 		fab.classList.toggle('open', open);
 		fab.setAttribute('aria-expanded', String(open));
-		fab.querySelector('.face').textContent = open ? '✕' : '✨';
+		fab.querySelector('.face').innerHTML = open ? '✕' : FACE;
 		fab.querySelector('.lbl').textContent = open ? _t('Close') : _t('Ask your coach');
 		if (open) hideNudge();
 	}
@@ -93,7 +94,7 @@
 		fab.type = 'button';
 		fab.id = 'coachFab';
 		fab.setAttribute('aria-controls', 'aiChatOverlay');
-		fab.innerHTML = `<span class="face" aria-hidden="true">✨</span><span class="lbl"></span><span class="dot" aria-hidden="true"></span>`;
+		fab.innerHTML = `<span class="face" aria-hidden="true">${FACE}</span><span class="lbl"></span><span class="dot" aria-hidden="true"></span>`;
 		fab.addEventListener('click', toggle);
 		document.body.appendChild(fab);
 		// Follow every open/close, whichever button or key did it.

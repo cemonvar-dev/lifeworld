@@ -3147,6 +3147,32 @@ function coachHistory(task) {
 	return parts.join('; ');
 }
 
+// Daily habits that tend to happen on the same days. Only days with some activity count,
+// so a day away from the app doesn't make everything look linked.
+function coachConnections(tasks) {
+	const since = suggestionDaysAgo(60);
+	const isDone = l => l.status === 'done' || l.status === 'completed';
+	const activeDays = [...new Set(tasks.flatMap(t => (t.task_logs || []).map(logDay)).filter(d => d && d >= since))];
+	const habits = tasks
+		.filter(t => (t.frequency_mode || 'daily') === 'daily' && !tilePlant(t, 0).finished)
+		.map(t => ({ name: t.name, from: t.created_at ? suggestionDayKey(new Date(t.created_at)) : '', done: new Set((t.task_logs || []).filter(isDone).map(logDay).filter(d => d && d >= since)) }))
+		.filter(h => h.done.size >= 8)
+		.sort((a, b) => b.done.size - a.done.size)
+		.slice(0, 20);
+	const pairs = [];
+	for (let i = 0; i < habits.length; i++) for (let j = i + 1; j < habits.length; j++) {
+		const a = habits[i], b = habits[j];
+		const days = activeDays.filter(d => d >= a.from && d >= b.from);
+		const withA = days.filter(d => a.done.has(d)), withoutA = days.filter(d => !a.done.has(d));
+		if (withA.length < 8 || withoutA.length < 8) continue;
+		const both = withA.filter(d => b.done.has(d)).length, alone = withoutA.filter(d => b.done.has(d)).length;
+		const gap = both / withA.length - alone / withoutA.length;
+		if (Math.abs(gap) < 0.35) continue;
+		pairs.push({ gap: Math.abs(gap), text: `- "${b.name}" was done on ${both} of ${withA.length} days with "${a.name}", and on ${alone} of ${withoutA.length} days without it` });
+	}
+	return pairs.sort((x, y) => y.gap - x.gap).slice(0, 5).map(p => p.text).join('\n');
+}
+
 // How the user has been using the app overall (presence vs. absence).
 function coachUsage(tasks) {
 	const days = [...new Set(tasks.flatMap(t => (t.task_logs || []).map(logDay)).filter(Boolean))].sort();
@@ -3184,7 +3210,10 @@ async function saveCoachPlan(plan) {
 }
 
 function buildTaskContext() {
-	const taskSummaries = Object.values(rawTiles).map(task => {
+	// The server caps the context, so finished tasks go last.
+	const finishedRank = t => ['completed', 'cancelled', 'failed'].includes(t.status) ? 1 : 0;
+	const connections = coachConnections(Object.values(rawTiles));
+	const taskSummaries = Object.values(rawTiles).sort((a, b) => finishedRank(a) - finishedRank(b)).map(task => {
 		const logs = task.task_logs || [];
 		const health = calculateHealth(task);
 		const plant = healthToPlant(health);
@@ -3193,7 +3222,7 @@ function buildTaskContext() {
 		const todayLog = logs.find(l => logDay(l) === todayStr);
 		const recentLogs = logs.slice(0, 7).map(l => `${logDay(l)}: ${l.status}${l.note ? ' — ' + l.note : ''}`).join('; ');
 
-		return `• id=${task.id} "${task.name}"${task.pinned ? ' | 📌 pinned' : ''} | tags: [${(task.tag_ids || []).map(tagPath).join(', ')}] | freq: ${task.frequency_mode}${task.frequency_mode === 'weekly' && repeatEvery(task) > 1 ? ` (every ${repeatEvery(task)} weeks)` : ''}${task.end_date ? ' | date: ' + task.end_date : ''}${task.day_of_month ? ' | dom: ' + task.day_of_month : ''} | lifecycle: ${task.status || 'in progress'} | health: ${health}% (${plant.label}) | total logs: ${logs.length} | today: ${todayLog ? todayLog.status : 'no action'}${typeof isTileScheduledToday === 'function' && isTileScheduledToday(task.id) ? ' (due today)' : ''} | recent: ${recentLogs || 'none'} | facts: ${tileCoachFacts(task)}${(h => h ? ' | history: ' + h : '')(coachHistory(task))}`;
+		return `• id=${task.id} "${task.name}"${task.pinned ? ' | 📌 pinned' : ''} | tags: [${(task.tag_ids || []).map(tagPath).join(', ')}] | freq: ${task.frequency_mode}${task.frequency_mode === 'weekly' && repeatEvery(task) > 1 ? ` (every ${repeatEvery(task)} weeks)` : ''}${task.frequency_mode === 'weekly' ? ` on ${(task.task_frequency_days || []).map(d => d.day_of_week).sort().map(d => COACH_WEEKDAYS[d].slice(0, 3)).join('/') || 'no days set'}` : ''}${task.end_date ? ' | date: ' + task.end_date : ''}${task.day_of_month ? ' | dom: ' + task.day_of_month : ''} | lifecycle: ${task.status || 'in progress'} | health: ${health}% (${plant.label}) | total logs: ${logs.length} | today: ${todayLog ? todayLog.status : 'no action'}${typeof isTileScheduledToday === 'function' && isTileScheduledToday(task.id) ? ' (due today)' : ''} | recent: ${recentLogs || 'none'} | facts: ${tileCoachFacts(task)}${(h => h ? ' | history: ' + h : '')(coachHistory(task))}`;
 	});
 
 	const overallHealth = tiles.length > 0 ? Math.round(tiles.reduce((s, t) => s + (t.health || 0), 0) / tiles.length) : 0;
@@ -3214,6 +3243,9 @@ ${coachUsage(Object.values(rawTiles))}${coachPlanContext()}${window.picksContext
 SUMMARY:
 ${coachSummary(Object.values(rawTiles))}
 
+CONNECTIONS (last 60 days):
+${connections || 'No clear ones yet.'}
+
 TASKS:
 ${taskSummaries.join('\n')}`;
 }
@@ -3225,12 +3257,23 @@ function openAiChat() {
 	window.onCoachOpened?.(); // fresh weekly picks show under the greeting (picks.js)
 }
 
+// Where and when the user is, for the coach's sense of season and weather and its web searches.
+function coachWhereWhen() {
+	const now = new Date();
+	return {
+		timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+		country: ((navigator.language || '').split('-')[1] || '').toUpperCase() || undefined,
+		today: todayLocal(),
+		localTime: `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`
+	};
+}
+
 // Today's progress, used to pick (and cache) the coach's opening line.
 function coachDayState() {
 	const done = tiles.filter(t => t.status === 'done' || t.status === 'completed').length;
 	const skipped = tiles.filter(t => t.status === 'skipped').length;
 	const open = tiles.filter(t => t.status === 'noaction' && isTileScheduledToday(t.id)).length;
-	return { done, skipped, open, key: `${todayLocal()}|${done}|${skipped}|${i18n.lang}` };
+	return { done, skipped, open, key: `${currentUserId}|${todayLocal()}|${done}|${skipped}|${i18n.lang}` };
 }
 
 // Instant, offline-safe opener in the user's language.
@@ -3263,11 +3306,10 @@ async function openCoachGreeting() {
 	try {
 		const { data: { session } } = await supa.auth.getSession();
 		if (!session) throw new Error('no session');
-		const now = new Date();
 		const response = await fetch(`${API_BASE}/api/ai`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-			body: JSON.stringify({ mode: 'greeting', taskContext: buildTaskContext(), language: i18n.lang, localTime: `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}` })
+			body: JSON.stringify({ mode: 'greeting', taskContext: buildTaskContext(), language: i18n.lang, ...coachWhereWhen() })
 		});
 		const data = response.ok ? await response.json() : null;
 		if (!data || !data.reply) throw new Error('greeting failed: ' + response.status);
@@ -3395,7 +3437,7 @@ function appendAiMessage(role, content) {
 	} else if (role === 'loading') {
 		bubble.className = 'flex justify-start';
 		bubble.id = 'aiLoadingBubble';
-		bubble.innerHTML = `<div class="bg-slate-100 text-slate-400 rounded-2xl rounded-bl-sm px-4 py-2 text-sm animate-pulse">Thinking...</div>`;
+		bubble.innerHTML = `<div class="bg-slate-100 text-slate-400 rounded-2xl rounded-bl-sm px-4 py-2 text-sm animate-pulse">Studying the board…</div>`;
 	}
 	container.appendChild(bubble);
 	container.scrollTop = container.scrollHeight;
@@ -3644,10 +3686,7 @@ async function sendAiMessage(text, options = {}) {
 				messages: aiChatHistory,
 				taskContext,
 				language: i18n.lang,
-				// Where and when, so the coach's web searches find local, upcoming things.
-				timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-				country: ((navigator.language || '').split('-')[1] || '').toUpperCase() || undefined,
-				today: todayLocal()
+				...coachWhereWhen()
 			})
 		});
 
@@ -3720,7 +3759,7 @@ function initAiChat() {
 	});
 	document.querySelectorAll('.ai-quick-prompt').forEach(btn => {
 		btn.addEventListener('click', () => {
-			sendAiMessage(btn.dataset.prompt);
+			sendAiMessage(_t(btn.dataset.prompt));
 		});
 	});
 }
