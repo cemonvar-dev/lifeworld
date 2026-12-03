@@ -805,6 +805,7 @@ function initPopup() {
 }
 
 function closeTilePopup() {
+	document.getElementById('tileNameInput')?.blur(); // save a name still being edited
 	document.getElementById('tileOverlay').classList.add('hidden');
 }
 
@@ -940,27 +941,7 @@ function openTilePopup(tileId) {
 		<button id="deleteTileBtn" class="w-full py-2 rounded-lg bg-red-100 text-red-400 text-sm font-semibold hover:bg-red-200 transition">🗑️ Delete Tile</button>
 	`;
 
-	// Tile name editing logic
-	const tileNameInput = document.getElementById('tileNameInput');
-	if (tileNameInput) {
-		tileNameInput.addEventListener('keydown', async e => {
-			if (e.key === 'Enter') {
-				e.preventDefault();
-				tileNameInput.blur();
-			}
-		});
-		tileNameInput.addEventListener('blur', async () => {
-			const newName = tileNameInput.value.trim();
-			if (newName && newName !== raw.name) {
-				raw.name = newName;
-				const displayTile = tiles.find(t => t.id === tileId);
-				if (displayTile) displayTile.name = newName;
-				await supa.from('tasks').update({ name: newName }).eq('id', tileId);
-			}
-		});
-	}
-
-
+	wireTileName(raw, tileId);
 	wireTileNotes(raw, tileId);
 	document.getElementById('tilePinBtn').addEventListener('click', () => setTilePinned(tileId, !raw.pinned));
 	renderTileSuggestion(raw, tileId);
@@ -1620,6 +1601,35 @@ function lwMultiSelect(mount, config) {
 			}
 		});
 	}
+}
+
+// Save the popup's name field on Enter, blur or close, and show it on the board at once.
+function wireTileName(raw, tileId) {
+	const input = document.getElementById('tileNameInput');
+	if (!input) return;
+	const setName = name => {
+		raw.name = name;
+		const displayTile = tiles.find(t => t.id === tileId);
+		if (displayTile) displayTile.name = name;
+		applyFilters(); // redraw the board behind the popup
+	};
+	input.addEventListener('keydown', e => {
+		if (e.key === 'Enter') {
+			e.preventDefault();
+			input.blur();
+		}
+	});
+	input.addEventListener('blur', async () => {
+		const newName = input.value.trim();
+		const previous = raw.name;
+		if (!newName || newName === previous) return;
+		setName(newName);
+		const { error } = await supa.from('tasks').update({ name: newName }).eq('id', tileId);
+		if (error) {
+			console.error('Name update error:', error);
+			if (raw.name === newName) setName(previous); // unless renamed again meanwhile
+		}
+	});
 }
 
 // Autosave the popup's notes while typing and when the field loses focus.
