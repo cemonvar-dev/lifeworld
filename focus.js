@@ -79,7 +79,13 @@
 	.fv-hello{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px}
 	.fv-hello h1{font-size:clamp(24px,3vw,32px);font-weight:800;letter-spacing:-.02em;line-height:1.1;color:var(--lw-ink)}
 	.fv-hello p{margin-top:4px;color:var(--fv-ink2);font-size:14px}
-	.fv-bar{width:150px;flex:none}
+	/* wide screens: the greeting sits in the top bar (placeGreeting) */
+	header>.fv-greet{flex:1;min-width:0;text-align:center}
+	header>.fv-greet h1,header>.fv-greet p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+	header>.fv-greet h1{font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.2;color:var(--lw-ink)}
+	header>.fv-greet p{font-size:13px;line-height:16px;color:var(--lw-ink2)}
+	.fv-hello>.fv-kinds{margin:0}
+	.fv-bar{width:150px;flex:none;margin-left:auto}
 	.fv-bar .t{height:9px;border-radius:999px;background:var(--lw-track);overflow:hidden}
 	.fv-bar .f{height:100%;border-radius:999px;background:linear-gradient(90deg,#b9e6cf,#8fd6b4);transition:width .5s cubic-bezier(.2,.8,.2,1)}
 	.fv-bar small{display:block;text-align:right;margin-top:5px;font-size:12px;font-weight:700;color:var(--fv-ink3)}
@@ -849,6 +855,7 @@
 		const gallery = document.getElementById('gallery');
 		if (!fv || !gallery) return;
 		fv.classList.toggle('hidden', view !== 'today');
+		document.getElementById('fvGreet').classList.toggle('hidden', view !== 'today');
 		wk.classList.toggle('hidden', view !== 'week');
 		mo.classList.toggle('hidden', view !== 'month');
 		db.classList.toggle('hidden', view !== 'dashboard');
@@ -858,6 +865,16 @@
 		if (view === 'week') renderWeek();
 		if (view === 'month') renderMonth();
 		if (view === 'tiles' && typeof applyFilters === 'function') applyFilters();
+	}
+
+	// Wide screens: greeting in the middle of the top bar, and the kind switch takes
+	// its place beside the progress bar. Narrower: both stay above the list.
+	const wideBar = window.matchMedia('(min-width:1100px)');
+	function placeGreeting() {
+		const greet = document.getElementById('fvGreet'), hello = document.getElementById('fvHello');
+		const kinds = document.getElementById('fvKinds'), nav = document.getElementById('navMenu');
+		if (wideBar.matches && nav) { nav.before(greet); hello.prepend(kinds); }
+		else { hello.prepend(greet); hello.after(kinds); }
 	}
 
 	function mount() {
@@ -890,7 +907,7 @@
 				<div class="fv-strip" id="fvStrip"></div>
 				<div class="fv-grid">
 					<div>
-						<div class="fv-hello"><div><h1 id="fvHi"></h1><p id="fvSub"></p></div>
+						<div class="fv-hello" id="fvHello"><div class="fv-greet" id="fvGreet"><h1 id="fvHi"></h1><p id="fvSub"></p></div>
 							<div class="fv-bar"><div class="t"><div class="f" id="fvFill"></div></div><small id="fvBarTxt"></small></div></div>
 						<div class="fv-kinds" id="fvKinds" role="group" aria-label="${esc(_t('View'))}"></div>
 						<div id="fvFocus"></div>
@@ -969,6 +986,8 @@
 			document.querySelector('#viewTabs [data-view="tiles"] span').textContent = _t('All tiles');
 			window.refreshFocusView();
 		});
+		placeGreeting();
+		wideBar.addEventListener('change', placeGreeting);
 		setView(view);
 	}
 
