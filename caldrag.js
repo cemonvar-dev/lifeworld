@@ -1,14 +1,15 @@
 // Drag a one-time task to another day on the Week and Month boards; this
-// changes its date (end_date). Routines follow their schedule, so they
+// changes its date (end_date). The basket (focus.js) is a drop place too: its
+// data-drop-day is empty, meaning "no date". Routines follow their schedule, so they
 // can't be moved one day at a time. Mouse: drag after a few pixels.
 // Touch: hold ~0.45s, then drag. Uses app.js globals: rawTiles, supa, _t,
 // applyFilters, scheduleReminders.
 (function () {
 	const HOLD_MS = 450;
 	const MOVE_SLOP = 8;
-	const CHIP = '#weekView .wk-chip[data-fv-open], #monthView .mo-chip[data-fv-open]';
+	const CHIP = '#weekView .wk-chip[data-fv-open], #monthView .mo-chip[data-fv-open], #basket .wk-chip[data-fv-open]';
 	let pending = null; // { chip, x, y, timer, touch }
-	let drag = null;    // { chip, id, fromDay, ghost, offX, offY, target }
+	let drag = null;    // { chip, id, fromDay, ghost, offX, offY, target } (day null = no date; target undefined = nowhere)
 	let swallowClick = false;
 	let toastTimer = null;
 
@@ -55,7 +56,7 @@
 		document.body.appendChild(ghost);
 		chip.classList.add('cal-drag-src');
 		document.body.classList.add('cal-dragging');
-		drag = { chip, id: chip.dataset.fvOpen, fromDay: dayOf(chip), ghost, offX: x - rect.left, offY: y - rect.top, target: null };
+		drag = { chip, id: chip.dataset.fvOpen, fromDay: dayOf(chip), ghost, offX: x - rect.left, offY: y - rect.top, target: undefined };
 		if (touch && navigator.vibrate) try { navigator.vibrate(15); } catch {}
 	}
 
@@ -67,12 +68,12 @@
 		drag.ghost.style.left = (x - drag.offX) + 'px';
 		drag.ghost.style.top = (y - drag.offY) + 'px';
 		clearHighlight();
-		drag.target = null;
+		drag.target = undefined;
 		const cell = document.elementFromPoint(x, y)?.closest('[data-drop-day]');
 		if (!cell) return;
-		const day = cell.dataset.dropDay;
+		const day = dayOf(cell);
 		if (day === drag.fromDay) return;
-		const ok = day >= todayStr();
+		const ok = !day || day >= todayStr();
 		cell.classList.add(ok ? 'cal-drop-ok' : 'cal-drop-no');
 		if (ok) drag.target = day;
 	}
@@ -98,7 +99,7 @@
 		swallowClick = true;
 		setTimeout(() => { swallowClick = false; }, 350);
 		if (cancelled) return;
-		if (d.target) moveTo(d.id, d.target);
+		if (d.target !== undefined) moveTo(d.id, d.target);
 		else if (wasPast) toast(_t("Can't move to a past day."));
 	}
 
@@ -116,13 +117,13 @@
 		const raw = rawTiles[id];
 		if (!raw) return;
 		const before = raw.end_date || null;
-		window.track?.('calendar_task_moved', { view: document.getElementById('monthView')?.classList.contains('hidden') ? 'week' : 'month' });
+		window.track?.('calendar_task_moved', { view: document.getElementById('monthView')?.classList.contains('hidden') ? 'week' : 'month', from: before ? 'day' : 'basket', to: day ? 'day' : 'basket' });
 		if (!(await save(id, day))) {
 			await save(id, before);
 			toast(_t("Couldn't move the task"));
 			return;
 		}
-		toast(_t('Moved to {date}', { date: fmtDay(day) }), async () => {
+		toast(day ? _t('Moved to {date}', { date: fmtDay(day) }) : _t('Moved to the basket'), async () => {
 			window.track?.('calendar_task_move_undone');
 			await save(id, before);
 		});
@@ -173,7 +174,7 @@
 	document.addEventListener('touchcancel', () => { if (pending) clearTimeout(pending.timer); pending = null; endDrag(true); });
 
 	document.addEventListener('contextmenu', e => { if (drag || e.target.closest(CHIP)) e.preventDefault(); });
-	document.addEventListener('click', e => { if (swallowClick && e.target.closest?.('#weekView, #monthView')) { e.preventDefault(); e.stopPropagation(); swallowClick = false; } }, true);
+	document.addEventListener('click', e => { if (swallowClick && e.target.closest?.('#weekView, #monthView, #basket')) { e.preventDefault(); e.stopPropagation(); swallowClick = false; } }, true);
 	document.addEventListener('keydown', e => { if (e.key === 'Escape' && drag) endDrag(true); });
 
 	const style = document.createElement('style');

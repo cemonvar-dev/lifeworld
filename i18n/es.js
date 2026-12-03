@@ -659,5 +659,10 @@ window.I18N_MESSAGES.es = {
 	"Routines follow their schedule. Open the tile to change it.": "Las rutinas siguen su horario. Abre la tarjeta para cambiarlo.",
 	"Already handled on that day.": "Ya resuelto ese día.",
 	"Can't move to a past day.": "No se puede mover a un día pasado.",
-	"Moved to {date}": "Movido a {date}"
+	"Moved to {date}": "Movido a {date}",
+	"Basket": "Cesta",
+	"Drag a task onto a day to plan it, or back here to remove its date.": "Arrastra una tarea a un día para planificarla, o de vuelta aquí para quitarle la fecha.",
+	"No tasks waiting for a date. Add one, or drag a planned task here.": "No hay tareas sin fecha. Añade una o arrastra aquí una tarea planificada.",
+	"Add a task without a date": "Añadir una tarea sin fecha",
+	"Moved to the basket": "Movida a la cesta"
 };

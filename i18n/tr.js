@@ -659,5 +659,10 @@ window.I18N_MESSAGES.tr = {
 	"Routines follow their schedule. Open the tile to change it.": "Rutinler kendi takvimine göre gelir. Değiştirmek için kartı aç.",
 	"Already handled on that day.": "O gün zaten işlendi.",
 	"Can't move to a past day.": "Geçmiş bir güne taşınamaz.",
-	"Moved to {date}": "{date} gününe taşındı"
+	"Moved to {date}": "{date} gününe taşındı",
+	"Basket": "Sepet",
+	"Drag a task onto a day to plan it, or back here to remove its date.": "Planlamak için görevi bir güne sürükle, tarihini kaldırmak için buraya geri bırak.",
+	"No tasks waiting for a date. Add one, or drag a planned task here.": "Tarih bekleyen görev yok. Yeni bir tane ekle ya da planlı bir görevi buraya sürükle.",
+	"Add a task without a date": "Tarihsiz görev ekle",
+	"Moved to the basket": "Sepete taşındı"
 };

@@ -229,6 +229,28 @@
 		.wk-chip{max-width:100%}
 		.wk-slot{flex-basis:100%;margin:2px 3px -2px}
 	}
+	#calWrap:not(.hidden){display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;align-items:start}
+	#basket{position:sticky;top:96px;max-height:calc(100vh - 112px);display:flex;flex-direction:column;background:var(--lw-glass);border:1px solid var(--lw-line);border-radius:20px;padding:10px}
+	#bkHead{display:flex;align-items:center;gap:8px;width:100%;padding:4px 6px;font-size:15px;font-weight:800;color:var(--lw-ink);text-align:left}
+	#bkHead i{font-style:normal;font-size:12px;font-weight:700;color:var(--lw-brand);background:var(--lw-brand-bg);border-radius:999px;padding:1px 8px}
+	#bkHead em{margin-left:auto;font-style:normal;color:var(--lw-ink3);transition:transform .15s}
+	#basket.closed #bkHead em{transform:rotate(-90deg)}
+	#bkBody{display:flex;flex-direction:column;min-height:0;margin-top:8px}
+	#basket.closed #bkBody{display:none}
+	#bkForm{display:flex;gap:6px}
+	#bkInput{flex:1;min-width:0;height:36px;padding:0 11px;border-radius:12px;border:1px solid var(--lw-line);background:var(--lw-surface);color:var(--lw-ink);font-size:13px}
+	#bkInput:focus{outline:none;border-color:var(--lw-brand-line);box-shadow:0 0 0 3px var(--lw-brand-bg)}
+	#bkAdd{width:36px;height:36px;flex:none;border-radius:12px;font-size:20px;line-height:1;color:var(--lw-brand);background:var(--lw-brand-bg);border:1px solid var(--lw-brand-line)}
+	#bkHint{margin:8px 4px;font-size:12px;line-height:1.4;color:var(--lw-ink3)}
+	#bkList{display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0;padding:2px}
+	#bkList .wk-chip{flex:none}
+	@media (max-width:1299px){
+		#calWrap:not(.hidden){grid-template-columns:minmax(0,1fr);gap:12px}
+		#basket{order:-1;position:static;max-height:none}
+		#bkList{flex-direction:row;flex-wrap:wrap;max-height:132px}
+		#bkList .wk-chip{max-width:100%}
+		#bkInput{font-size:16px}
+	}
 	.mo-board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 	.mo-dow{font-size:12px;font-weight:800;color:var(--lw-ink3);text-align:center;padding:0 0 2px}
 	.mo-cell{background:var(--lw-glass);border:1px solid var(--lw-line);border-radius:16px;padding:7px 6px;min-height:112px;min-width:0;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:border-color .15s}
@@ -361,12 +383,27 @@
 		return html + (rest && grouped ? label('✓', _t('Done')) : '') + rest;
 	}
 
+	// Greeting + date. On the Today tab it follows the day picked in the strip;
+	// on every other tab it is always about today.
+	function renderGreeting() {
+		const hi = document.getElementById('fvHi');
+		if (!hi) return;
+		const todayStr = todayLocal();
+		const day = (view === 'today' && selDay) || todayStr;
+		const longDate = parse(day).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+		const { done, skipped, remaining } = byKind(getTodaySummary(day === todayStr ? undefined : day));
+		const handled = done.length + skipped.length;
+		const hr = new Date().getHours();
+		hi.textContent = day === todayStr ? (hr < 12 ? _t('Good morning') : hr < 18 ? _t('Good afternoon') : _t('Good evening')) + ' 👋' : longDate;
+		document.getElementById('fvSub').textContent = day === todayStr ? `${longDate} · ${_t('{n} to go', { n: remaining.length })}`
+			: day > todayStr ? _t('{n} planned', { n: remaining.length }) : _t('{n} of {total} done that day', { n: handled, total: handled + remaining.length });
+	}
+
 	function renderMain(enter) {
+		renderGreeting();
 		const todayStr = todayLocal();
 		const day = selDay || todayStr;
 		const isToday = day === todayStr, future = day > todayStr;
-		const longDate = parse(day).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-		const hr = new Date().getHours();
 		let focusHtml = '', queueHtml = '', title = '', count = '';
 		let total = 0, handled = 0;
 
@@ -381,8 +418,6 @@
 			const { done, skipped, remaining } = byKind(all);
 			total = done.length + skipped.length + remaining.length;
 			handled = done.length + skipped.length;
-			document.getElementById('fvHi').textContent = (hr < 12 ? _t('Good morning') : hr < 18 ? _t('Good afternoon') : _t('Good evening')) + ' 👋';
-			document.getElementById('fvSub').textContent = `${longDate} · ${_t('{n} to go', { n: remaining.length })}`;
 			const f = remaining[0];
 			if (f) {
 				const raw = rawTiles[f.id];
@@ -421,8 +456,6 @@
 			const { done, skipped, remaining } = byKind(all);
 			total = done.length + skipped.length + remaining.length;
 			handled = done.length + skipped.length;
-			document.getElementById('fvHi').textContent = longDate;
-			document.getElementById('fvSub').textContent = future ? _t('{n} planned', { n: remaining.length }) : _t('{n} of {total} done that day', { n: handled, total });
 			focusHtml = !total && allTotal ? emptyKind : `<div class="fv-card fv-calm" style="padding:28px 24px"><div class="e">${future ? '📅' : '🗓️'}</div>
 				<h2>${esc(future ? _t('Planned') : _t('Looking back'))}</h2><p>${esc(future ? _t('Open a tile to change its plan.') : _t('Open a tile to add or fix a log for that day.'))}</p>
 				<button type="button" class="fv-big soft" style="flex:none" data-day="${todayStr}">← ${esc(_t('Back to today'))}</button></div>`;
@@ -459,6 +492,7 @@
 		kind = ['routine', 'once'].includes(k) ? k : 'all';
 		try { localStorage.setItem(KIND_KEY, kind); } catch (err) {}
 		window.track?.('today_kind', { kind, view });
+		renderGreeting();
 		if (view === 'week') renderWeek();
 		else if (view === 'month') renderMonth();
 		else if (view === 'tiles') { if (typeof applyFilters === 'function') applyFilters(); }
@@ -722,11 +756,54 @@
 		if (prev !== status) toast(`${status === 'done' ? healthIcon(tile) : '⏭️'} ${tile.name} · ${_t(status === 'done' ? 'Done' : 'Skipped')}`, undoTo(id, prev));
 	}
 
+	// ---- Basket: one-time tasks with no date, beside the Week and Month boards.
+	// Drag one onto a day to plan it, or a planned one back here (caldrag.js). ----
+	const BASKET_KEY = 'lw_basket_closed';
+	let basketClosed = false;
+	try { basketClosed = localStorage.getItem(BASKET_KEY) === '1'; } catch (e) {}
+	function basketItems() {
+		return tiles.filter(t => {
+			const raw = rawTiles[t.id];
+			return raw && isOnce(t) && !raw.end_date && !isFinished(t)
+				&& !(raw.task_logs || []).some(l => l.status === 'done' || l.status === 'completed');
+		}).sort((a, b) => (rawTiles[b.id].pinned ? 1 : 0) - (rawTiles[a.id].pinned ? 1 : 0)
+			|| String(rawTiles[b.id].created_at || '').localeCompare(String(rawTiles[a.id].created_at || '')));
+	}
+	// Only the list is redrawn, so text being typed in the add field survives a refresh.
+	function renderBasket() {
+		const box = document.getElementById('basket');
+		if (!box) return;
+		const list = basketItems();
+		box.classList.toggle('closed', basketClosed);
+		const head = document.getElementById('bkHead');
+		head.setAttribute('aria-expanded', String(!basketClosed));
+		head.innerHTML = `<span>🧺 ${esc(_t('Basket'))}</span><i>${list.length}</i><em aria-hidden="true">▾</em>`;
+		document.getElementById('bkHint').textContent = list.length ? _t('Drag a task onto a day to plan it, or back here to remove its date.') : _t('No tasks waiting for a date. Add one, or drag a planned task here.');
+		const input = document.getElementById('bkInput');
+		input.placeholder = _t('Add a task without a date');
+		input.setAttribute('aria-label', input.placeholder);
+		document.getElementById('bkAdd').setAttribute('aria-label', input.placeholder);
+		document.getElementById('bkList').innerHTML = list.map(t => `<div class="wk-chip open" style="${tint(t)}" data-fv-open="${t.id}" title="${esc(t.name)}"><button type="button" class="wk-k" data-wk-tick="${t.id}" aria-label="${esc(_t('Done'))}"></button><span class="wk-nm" translate="no">${esc(t.name)}</span></div>`).join('');
+	}
+	async function addToBasket() {
+		const input = document.getElementById('bkInput');
+		const name = input.value.trim();
+		if (!name || input.disabled) return;
+		input.disabled = true;
+		let created = null;
+		try { created = await createTileByName(name, 'once', { endDate: null, open: false }); } catch (e) { console.error('Basket add error:', e); }
+		input.disabled = false;
+		if (created) { input.value = ''; renderBasket(); }
+		else toast(_t("That didn't save. Please try again."));
+		input.focus();
+	}
+
 	// ---- Week board: Mon–Sun columns (a vertical day list on phones) ----
 	let weekOffset = 0;   // 0 = this week, -1 = last week, …
 	function renderWeek() {
 		const box = document.getElementById('weekView');
 		if (!box) return;
+		renderBasket();
 		const today = new Date(); today.setHours(0, 0, 0, 0);
 		const todayStr = iso(today);
 		const mon = new Date(today); mon.setDate(today.getDate() - (today.getDay() + 6) % 7 + weekOffset * 7);
@@ -785,6 +862,7 @@
 	function renderMonth() {
 		const box = document.getElementById('monthView');
 		if (!box) return;
+		renderBasket();
 		const today = new Date(); today.setHours(0, 0, 0, 0);
 		const todayStr = iso(today);
 		const first = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
@@ -855,12 +933,13 @@
 		const gallery = document.getElementById('gallery');
 		if (!fv || !gallery) return;
 		fv.classList.toggle('hidden', view !== 'today');
-		document.getElementById('fvGreet').classList.toggle('hidden', view !== 'today');
+		document.getElementById('calWrap').classList.toggle('hidden', view !== 'week' && view !== 'month');
 		wk.classList.toggle('hidden', view !== 'week');
 		mo.classList.toggle('hidden', view !== 'month');
 		db.classList.toggle('hidden', view !== 'dashboard');
 		gallery.closest('section').classList.toggle('hidden', view !== 'tiles');
 		document.querySelectorAll('#viewTabs [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+		renderGreeting();
 		if (view === 'today' || view === 'dashboard') render();
 		if (view === 'week') renderWeek();
 		if (view === 'month') renderMonth();
@@ -893,8 +972,17 @@
 				<button type="button" data-view="month">📆 <span>${esc(_t('Month'))}</span></button>
 				<button type="button" data-view="tiles">🪴 <span>${esc(_t('All tiles'))}</span></button>
 			</nav>
-			<section id="weekView" class="flex-1 hidden"></section>
-			<section id="monthView" class="flex-1 hidden"></section>
+			<div id="calWrap" class="flex-1 hidden">
+				<div class="min-w-0"><section id="weekView" class="hidden"></section><section id="monthView" class="hidden"></section></div>
+				<aside id="basket" data-drop-day="">
+					<button type="button" id="bkHead" aria-controls="bkBody"></button>
+					<div id="bkBody">
+						<form id="bkForm"><input id="bkInput" type="text" maxlength="200" autocomplete="off"><button type="submit" id="bkAdd">+</button></form>
+						<p id="bkHint"></p>
+						<div id="bkList"></div>
+					</div>
+				</aside>
+			</div>
 			<section id="dashView" class="flex-1 hidden">
 				<div class="fv-card fv-panel hidden" id="ltPanel"></div><!-- life tree: parked for now, remove "hidden" to bring it back -->
 
@@ -961,6 +1049,19 @@
 			else if (d.fvOpen) openTilePopup(d.fvOpen);
 			else if (d.dayOpen) { selDay = d.dayOpen === todayLocal() ? null : d.dayOpen; setView('today'); }   // a day heading opens it in Today
 		});
+		document.getElementById('bkForm').addEventListener('submit', e => { e.preventDefault(); addToBasket(); });
+		document.getElementById('basket').addEventListener('click', async e => {
+			if (e.target.closest('#bkHead')) {
+				basketClosed = !basketClosed;
+				try { localStorage.setItem(BASKET_KEY, basketClosed ? '1' : '0'); } catch (err) {}
+				renderBasket();
+				return;
+			}
+			const el = e.target.closest('[data-wk-tick],[data-fv-open]');
+			if (!el) return;
+			if (el.dataset.wkTick) await logFromQueue(el.dataset.wkTick, 'done');
+			else openTilePopup(el.dataset.fvOpen);
+		});
 		document.getElementById('monthView').addEventListener('click', e => {
 			const el = e.target.closest('[data-fv-kind],[data-mo-tod],[data-mo-shift],[data-fv-open],[data-day-open]');
 			if (!el || el.classList.contains('blank')) return;
@@ -991,7 +1092,7 @@
 		setView(view);
 	}
 
-	window.refreshFocusView = () => { if (view === 'today' || view === 'dashboard') render(); else if (view === 'week') renderWeek(); else if (view === 'month') renderMonth(); };
+	window.refreshFocusView = () => { renderGreeting(); if (view === 'today' || view === 'dashboard') render(); else if (view === 'week') renderWeek(); else if (view === 'month') renderMonth(); };
 	window.setLwView = v => { if (v === 'today') selDay = null; setView(v); };
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 })();

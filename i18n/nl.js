@@ -659,5 +659,10 @@ window.I18N_MESSAGES.nl = {
 	"Routines follow their schedule. Open the tile to change it.": "Routines volgen hun schema. Open de tegel om het te wijzigen.",
 	"Already handled on that day.": "Die dag al afgehandeld.",
 	"Can't move to a past day.": "Kan niet naar een voorbije dag worden verplaatst.",
-	"Moved to {date}": "Verplaatst naar {date}"
+	"Moved to {date}": "Verplaatst naar {date}",
+	"Basket": "Mandje",
+	"Drag a task onto a day to plan it, or back here to remove its date.": "Sleep een taak naar een dag om hem te plannen, of terug hierheen om de datum te verwijderen.",
+	"No tasks waiting for a date. Add one, or drag a planned task here.": "Geen taken zonder datum. Voeg er een toe of sleep een geplande taak hierheen.",
+	"Add a task without a date": "Taak zonder datum toevoegen",
+	"Moved to the basket": "Naar het mandje verplaatst"
 };

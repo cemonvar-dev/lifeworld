@@ -659,5 +659,10 @@ window.I18N_MESSAGES.de = {
 	"Routines follow their schedule. Open the tile to change it.": "Routinen folgen ihrem Plan. Öffne die Kachel, um ihn zu ändern.",
 	"Already handled on that day.": "An diesem Tag schon erledigt.",
 	"Can't move to a past day.": "Kann nicht auf einen vergangenen Tag verschoben werden.",
-	"Moved to {date}": "Verschoben auf {date}"
+	"Moved to {date}": "Verschoben auf {date}",
+	"Basket": "Korb",
+	"Drag a task onto a day to plan it, or back here to remove its date.": "Zieh eine Aufgabe auf einen Tag, um sie zu planen, oder hierher zurück, um das Datum zu entfernen.",
+	"No tasks waiting for a date. Add one, or drag a planned task here.": "Keine Aufgaben ohne Datum. Füge eine hinzu oder zieh eine geplante Aufgabe hierher.",
+	"Add a task without a date": "Aufgabe ohne Datum hinzufügen",
+	"Moved to the basket": "In den Korb verschoben"
 };
