@@ -44,7 +44,7 @@ installable Android APK from the same codebase.
   (health state).
 
 ### AI assistant
-- Chat coach grounded in your task data (OpenAI, `gpt-6-luna`; plans use `gpt-6.2-sol`).
+- Chat coach grounded in your task data (OpenAI, `gpt-4o-mini` by default).
 - Per-user **daily message quota** (default 25) enforced server-side; premium
   accounts bypass it.
 - Can **create, update, and delete tasks** on request.
