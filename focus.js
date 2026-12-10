@@ -533,7 +533,8 @@
 			const h = health(subtree(tag.id));
 			if (!h) return null;
 			return { tag, ...h };
-		}).filter(Boolean);
+		}).filter(Boolean)
+			.sort((a, b) => String(a.tag.name || '').localeCompare(String(b.tag.name || ''), undefined, { sensitivity: 'base', numeric: true }));
 		renderGardenHead();
 		const box = document.getElementById('fvGarden');
 		// Last level: no sub-areas left to open, so show the tiles themselves, weakest first.
