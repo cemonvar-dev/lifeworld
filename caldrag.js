@@ -2,12 +2,14 @@
 // changes its date (end_date). The basket (focus.js) is a drop place too: its
 // data-drop-day is empty, meaning "no date". Routines follow their schedule, so they
 // can't be moved one day at a time. Mouse: drag after a few pixels.
-// Touch: hold ~0.45s, then drag. Uses app.js globals: rawTiles, supa, _t,
-// applyFilters, scheduleReminders.
+// Touch: hold ~0.45s, then drag. A place (the Places list under the basket) is
+// not moved: dropping it makes a new one-time tile for that day (or the basket)
+// and the place stays in the list. Uses app.js globals: rawTiles, tiles, supa, _t,
+// applyFilters, scheduleReminders, createTileByName.
 (function () {
 	const HOLD_MS = 450;
 	const MOVE_SLOP = 8;
-	const CHIP = '#weekView .wk-chip[data-fv-open], #monthView .mo-chip[data-fv-open], #basket .wk-chip[data-fv-open]';
+	const CHIP = '#weekView .wk-chip[data-fv-open], #monthView .mo-chip[data-fv-open], #basket .wk-chip[data-fv-open], #places .wk-chip[data-place]';
 	let pending = null; // { chip, x, y, timer, touch }
 	let drag = null;    // { chip, id, fromDay, ghost, offX, offY, target } (day null = no date; target undefined = nowhere)
 	let swallowClick = false;
@@ -41,6 +43,7 @@
 
 	// Can this chip be dragged? Says why not, if not.
 	function check(chip) {
+		if (chip.dataset.place) return !!rawTiles[chip.dataset.place];
 		const raw = rawTiles[chip.dataset.fvOpen];
 		if (!raw) return false;
 		if ((raw.frequency_mode || 'daily') !== 'once') { toast(_t('Routines follow their schedule. Open the tile to change it.')); return false; }
@@ -56,7 +59,9 @@
 		document.body.appendChild(ghost);
 		chip.classList.add('cal-drag-src');
 		document.body.classList.add('cal-dragging');
-		drag = { chip, id: chip.dataset.fvOpen, fromDay: dayOf(chip), ghost, offX: x - rect.left, offY: y - rect.top, target: undefined };
+		const place = !!chip.dataset.place;
+		// A place has no day of its own, so every day and the basket take it.
+		drag = { chip, place, id: place ? chip.dataset.place : chip.dataset.fvOpen, fromDay: place ? undefined : dayOf(chip), ghost, offX: x - rect.left, offY: y - rect.top, target: undefined };
 		if (touch && navigator.vibrate) try { navigator.vibrate(15); } catch {}
 	}
 
@@ -107,8 +112,32 @@
 		swallowClick = true;
 		setTimeout(() => { swallowClick = false; }, 350);
 		if (cancelled) return;
-		if (d.target !== undefined) moveTo(d.id, d.target);
+		if (d.target !== undefined) (d.place ? planPlace : moveTo)(d.id, d.target);
 		else if (wasPast) toast(_t("Can't move to a past day."));
+	}
+
+	// A new one-time tile named after the place, with the place's other tags
+	// (not "places" itself, or it would land back in the list).
+	async function planPlace(id, day) {
+		const raw = rawTiles[id];
+		if (!raw) return;
+		const skip = window.placesTagIds ? window.placesTagIds() : new Set();
+		const tagIds = (raw.tag_ids || []).filter(t => !skip.has(t));
+		window.track?.('place_planned', { to: day ? 'day' : 'basket' });
+		const created = await createTileByName(raw.name, 'once', { endDate: day, tagIds, open: false });
+		if (!created) { toast(_t("That didn't save. Please try again.")); return; }
+		window.refreshFocusView?.();
+		toast(day ? _t('Planned for {date}', { date: fmtDay(day) }) : _t('Added to the basket'), async () => {
+			window.track?.('place_plan_undone');
+			const { error } = await supa.from('tasks').delete().eq('id', created.id);
+			if (error) { toast(_t("Couldn't undo")); return; }
+			delete rawTiles[created.id];
+			const i = tiles.findIndex(t => t.id === created.id);
+			if (i >= 0) tiles.splice(i, 1);
+			if (typeof applyFilters === 'function') applyFilters();
+			if (typeof scheduleReminders === 'function') scheduleReminders();
+			window.refreshFocusView?.();
+		});
 	}
 
 	async function save(id, day) {
@@ -182,7 +211,7 @@
 	document.addEventListener('touchcancel', () => { if (pending) clearTimeout(pending.timer); pending = null; endDrag(true); });
 
 	document.addEventListener('contextmenu', e => { if (drag || e.target.closest(CHIP)) e.preventDefault(); });
-	document.addEventListener('click', e => { if (swallowClick && e.target.closest?.('#weekView, #monthView, #basket')) { e.preventDefault(); e.stopPropagation(); swallowClick = false; } }, true);
+	document.addEventListener('click', e => { if (swallowClick && e.target.closest?.('#weekView, #monthView, #basket, #places')) { e.preventDefault(); e.stopPropagation(); swallowClick = false; } }, true);
 	document.addEventListener('keydown', e => { if (e.key === 'Escape' && drag) endDrag(true); });
 
 	const style = document.createElement('style');

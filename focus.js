@@ -240,7 +240,18 @@
 		.wk-slot{flex-basis:100%;margin:2px 3px -2px}
 	}
 	#calWrap:not(.hidden){display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;align-items:start}
-	#basket{position:sticky;top:96px;max-height:calc(100vh - 112px);display:flex;flex-direction:column;background:var(--lw-glass);border:1px solid var(--lw-line);border-radius:20px;padding:10px}
+	#calSide{position:sticky;top:96px;max-height:calc(100vh - 112px);display:flex;flex-direction:column;gap:12px;min-height:0}
+	#basket,#places{flex:0 1 auto;display:flex;flex-direction:column;min-height:0;background:var(--lw-glass);border:1px solid var(--lw-line);border-radius:20px;padding:10px}
+	#places.hidden{display:none}
+	#plHead{display:flex;align-items:center;gap:8px;width:100%;padding:4px 6px;font-size:15px;font-weight:800;color:var(--lw-ink);text-align:left}
+	#plHead i{font-style:normal;font-size:12px;font-weight:700;color:var(--lw-brand);background:var(--lw-brand-bg);border-radius:999px;padding:1px 8px}
+	#plHead em{margin-left:auto;font-style:normal;color:var(--lw-ink3);transition:transform .15s}
+	#places.closed #plHead em{transform:rotate(-90deg)}
+	#plBody{display:flex;flex-direction:column;min-height:0;margin-top:8px}
+	#places.closed #plBody{display:none}
+	#plHint{margin:0 4px 8px;font-size:12px;line-height:1.4;color:var(--lw-ink3)}
+	#plList{display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0;padding:2px}
+	#plList .wk-chip{flex:none;cursor:grab}
 	#bkHead{display:flex;align-items:center;gap:8px;width:100%;padding:4px 6px;font-size:15px;font-weight:800;color:var(--lw-ink);text-align:left}
 	#bkHead i{font-style:normal;font-size:12px;font-weight:700;color:var(--lw-brand);background:var(--lw-brand-bg);border-radius:999px;padding:1px 8px}
 	#bkHead em{margin-left:auto;font-style:normal;color:var(--lw-ink3);transition:transform .15s}
@@ -256,9 +267,9 @@
 	#bkList .wk-chip{flex:none}
 	@media (max-width:1299px){
 		#calWrap:not(.hidden){grid-template-columns:minmax(0,1fr);gap:12px}
-		#basket{order:-1;position:static;max-height:none}
-		#bkList{flex-direction:row;flex-wrap:wrap;max-height:132px}
-		#bkList .wk-chip{max-width:100%}
+		#calSide{order:-1;position:static;max-height:none}
+		#bkList,#plList{flex-direction:row;flex-wrap:wrap;max-height:132px}
+		#bkList .wk-chip,#plList .wk-chip{max-width:100%}
 		#bkInput{font-size:16px}
 	}
 	.mo-board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
@@ -523,7 +534,8 @@
 		if (!gardenRoot) gardenOwn = false;
 		const childrenOf = id => all.filter(t => (t.parent_id || null) === id);
 		const kids = id => childrenOf(id).flatMap(t => [t.id, ...kids(t.id)]);
-		const open = tiles.filter(t => !isFinished(t));
+		const pl = placesTagIds();
+		const open = tiles.filter(t => !isFinished(t) && !isPlace(t, pl));
 		const health = ids => {
 			const members = open.filter(t => (t.tags || []).some(id => ids.has(id)));
 			return members.length ? { avg: Math.round(members.reduce((s, t) => s + t.health, 0) / members.length), n: members.length } : null;
@@ -774,9 +786,10 @@
 	let basketClosed = false;
 	try { basketClosed = localStorage.getItem(BASKET_KEY) === '1'; } catch (e) {}
 	function basketItems() {
+		const pl = placesTagIds();
 		return tiles.filter(t => {
 			const raw = rawTiles[t.id];
-			return raw && isOnce(t) && !raw.end_date && !isFinished(t)
+			return raw && !isPlace(t, pl) && isOnce(t) && !raw.end_date && !isFinished(t)
 				&& !(raw.task_logs || []).some(l => l.status === 'done' || l.status === 'completed');
 		}).sort((a, b) => (rawTiles[b.id].pinned ? 1 : 0) - (rawTiles[a.id].pinned ? 1 : 0)
 			|| String(rawTiles[b.id].created_at || '').localeCompare(String(rawTiles[a.id].created_at || '')));
@@ -796,6 +809,42 @@
 		input.setAttribute('aria-label', input.placeholder);
 		document.getElementById('bkAdd').setAttribute('aria-label', input.placeholder);
 		document.getElementById('bkList').innerHTML = list.map(t => `<div class="wk-chip open" style="${tint(t)}" data-fv-open="${t.id}" title="${esc(t.name)}"><button type="button" class="wk-k" data-wk-tick="${t.id}" aria-label="${esc(_t('Done'))}"></button><span class="wk-nm" translate="no">${esc(t.name)}</span></div>`).join('');
+		renderPlaces();
+	}
+
+	// ---- Places: a list of place ideas under the basket. Its tiles are the ones
+	// tagged "places" (or a sub-tag of it). They stay out of the basket and the
+	// garden; dragging one onto a day makes a new dated tile and leaves the list
+	// as it is (caldrag.js). ----
+	const PLACES_KEY = 'lw_places_closed';
+	let placesClosed = false;
+	try { placesClosed = localStorage.getItem(PLACES_KEY) === '1'; } catch (e) {}
+	function placesTagIds() {
+		const all = TAGS || [];
+		const root = all.find(t => String(t.name || '').trim().toLowerCase() === 'places');
+		if (!root) return new Set();
+		const ids = new Set([root.id]);
+		for (let grew = true; grew;) {
+			grew = false;
+			for (const t of all) if (t.parent_id && ids.has(t.parent_id) && !ids.has(t.id)) { ids.add(t.id); grew = true; }
+		}
+		return ids;
+	}
+	const isPlace = (t, ids) => ids.size > 0 && (t.tags || []).some(id => ids.has(id));
+	window.placesTagIds = placesTagIds;
+	function renderPlaces() {
+		const box = document.getElementById('places');
+		if (!box) return;
+		const pl = placesTagIds();
+		const list = tiles.filter(t => isPlace(t, pl) && !isFinished(t))
+			.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base', numeric: true }));
+		box.classList.toggle('hidden', !pl.size);
+		box.classList.toggle('closed', placesClosed);
+		const head = document.getElementById('plHead');
+		head.setAttribute('aria-expanded', String(!placesClosed));
+		head.innerHTML = `<span>📍 ${esc(_t('Places'))}</span><i>${list.length}</i><em aria-hidden="true">▾</em>`;
+		document.getElementById('plHint').textContent = list.length ? _t('Drag a place onto a day to plan a visit. The list stays as it is.') : _t('No places yet. Tag a tile with "places" to add it here.');
+		document.getElementById('plList').innerHTML = list.map(t => `<div class="wk-chip open" style="${tint(t)}" data-place="${t.id}" title="${esc(t.name)}"><span class="wk-nm" translate="no">📍 ${esc(t.name)}</span></div>`).join('');
 	}
 	async function addToBasket() {
 		const input = document.getElementById('bkInput');
@@ -997,7 +1046,7 @@
 			c.pane.addEventListener('touchstart', () => { c.touchTop = c.pane.scrollTop; }, { passive: true });
 			// Resized window, opened basket or wrapped filters: fit again, keep the place.
 			const refit = new ResizeObserver(() => { if (c.pane.offsetParent) sizeCal(c); });
-			[c.top, document.getElementById('basket'), document.documentElement].forEach(el => refit.observe(el));
+			[c.top, document.getElementById('calSide'), document.documentElement].forEach(el => refit.observe(el));
 			window.addEventListener('resize', () => { if (c.pane.offsetParent) renderCal(c); });
 		}
 		c.pane.setAttribute('aria-label', _t(c === cals.month ? 'Month' : 'Week'));
@@ -1078,14 +1127,23 @@
 			</nav>
 			<div id="calWrap" class="flex-1 hidden">
 				<div class="min-w-0"><section id="weekView" class="hidden"></section><section id="monthView" class="hidden"></section></div>
-				<aside id="basket" data-drop-day="">
-					<button type="button" id="bkHead" aria-controls="bkBody"></button>
-					<div id="bkBody">
-						<form id="bkForm"><input id="bkInput" type="text" maxlength="200" autocomplete="off"><button type="submit" id="bkAdd">+</button></form>
-						<p id="bkHint"></p>
-						<div id="bkList"></div>
-					</div>
-				</aside>
+				<div id="calSide">
+					<aside id="basket" data-drop-day="">
+						<button type="button" id="bkHead" aria-controls="bkBody"></button>
+						<div id="bkBody">
+							<form id="bkForm"><input id="bkInput" type="text" maxlength="200" autocomplete="off"><button type="submit" id="bkAdd">+</button></form>
+							<p id="bkHint"></p>
+							<div id="bkList"></div>
+						</div>
+					</aside>
+					<aside id="places" class="hidden">
+						<button type="button" id="plHead" aria-controls="plBody"></button>
+						<div id="plBody">
+							<p id="plHint"></p>
+							<div id="plList"></div>
+						</div>
+					</aside>
+				</div>
 			</div>
 			<section id="dashView" class="flex-1 hidden">
 				<div class="fv-card fv-panel hidden" id="ltPanel"></div><!-- life tree: parked for now, remove "hidden" to bring it back -->
@@ -1165,6 +1223,16 @@
 			if (!el) return;
 			if (el.dataset.wkTick) await logFromQueue(el.dataset.wkTick, 'done');
 			else openTilePopup(el.dataset.fvOpen);
+		});
+		document.getElementById('places').addEventListener('click', e => {
+			if (e.target.closest('#plHead')) {
+				placesClosed = !placesClosed;
+				try { localStorage.setItem(PLACES_KEY, placesClosed ? '1' : '0'); } catch (err) {}
+				renderPlaces();
+				return;
+			}
+			const el = e.target.closest('[data-place]');
+			if (el) openTilePopup(el.dataset.place);
 		});
 		document.getElementById('monthView').addEventListener('click', e => {
 			const el = e.target.closest('[data-fv-kind],[data-mo-tod],[data-cal-shift],[data-fv-open],[data-day-open]');

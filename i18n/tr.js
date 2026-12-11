@@ -670,5 +670,11 @@ window.I18N_MESSAGES.tr = {
 	"Drag a task onto a day to plan it, or back here to remove its date.": "Planlamak için görevi bir güne sürükle, tarihini kaldırmak için buraya geri bırak.",
 	"No tasks waiting for a date. Add one, or drag a planned task here.": "Tarih bekleyen görev yok. Yeni bir tane ekle ya da planlı bir görevi buraya sürükle.",
 	"Add a task without a date": "Tarihsiz görev ekle",
-	"Moved to the basket": "Sepete taşındı"
+	"Moved to the basket": "Sepete taşındı",
+	"Places": "Yerler",
+	"Drag a place onto a day to plan a visit. The list stays as it is.": "Ziyaret planlamak için bir yeri güne sürükle. Liste olduğu gibi kalır.",
+	"No places yet. Tag a tile with \"places\" to add it here.": "Henüz yer yok. Buraya eklemek için bir tile'ı \"places\" ile etiketle.",
+	"Planned for {date}": "{date} için planlandı",
+	"Added to the basket": "Sepete eklendi",
+	"Couldn't undo": "Geri alınamadı"
 };

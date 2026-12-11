@@ -670,5 +670,11 @@ window.I18N_MESSAGES.nl = {
 	"Drag a task onto a day to plan it, or back here to remove its date.": "Sleep een taak naar een dag om hem te plannen, of terug hierheen om de datum te verwijderen.",
 	"No tasks waiting for a date. Add one, or drag a planned task here.": "Geen taken zonder datum. Voeg er een toe of sleep een geplande taak hierheen.",
 	"Add a task without a date": "Taak zonder datum toevoegen",
-	"Moved to the basket": "Naar het mandje verplaatst"
+	"Moved to the basket": "Naar het mandje verplaatst",
+	"Places": "Plekken",
+	"Drag a place onto a day to plan a visit. The list stays as it is.": "Sleep een plek naar een dag om een bezoek te plannen. De lijst blijft zoals hij is.",
+	"No places yet. Tag a tile with \"places\" to add it here.": "Nog geen plekken. Tag een tegel met \"places\" om hem hier toe te voegen.",
+	"Planned for {date}": "Gepland voor {date}",
+	"Added to the basket": "Aan de mand toegevoegd",
+	"Couldn't undo": "Ongedaan maken mislukt"
 };
