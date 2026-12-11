@@ -37,12 +37,12 @@
 	#viewTabs button.on{background:var(--lw-brand-bg);color:var(--lw-brand);box-shadow:inset 0 0 0 1px var(--lw-brand-line)}
 	#focusView,#dashView{--fv-line:var(--lw-line);--fv-ink2:var(--lw-ink2);--fv-ink3:var(--lw-ink3)}
 	#focusView{width:100%;max-width:900px;margin:0 auto}
-	#fvGardenPanel{width:100%;max-width:440px;margin:auto;padding:8px 0}
+	#fvGardenPanel{width:100%;max-width:440px;margin:0 auto;padding:8px 0}
 	#fvGardenHead:empty{display:none}
 	#dashView .fv-garden{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 	#dashView .fv-g{padding:20px 8px 16px}
 	.fv-empty{color:var(--fv-ink3);font-size:14px;padding:8px 2px}
-	#dashView:not(.hidden){display:flex;flex-direction:column;gap:16px;min-height:calc(100vh - 260px)}
+	#dashView:not(.hidden){display:flex;flex-direction:column;gap:16px}
 	.bal h3{flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:2px}
 	.bal-sub{font-size:12.5px;color:var(--fv-ink3);margin-bottom:12px}
 	.bal-chips{display:inline-flex;gap:4px}
