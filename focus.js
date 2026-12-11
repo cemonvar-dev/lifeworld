@@ -37,10 +37,12 @@
 	#viewTabs button.on{background:var(--lw-brand-bg);color:var(--lw-brand);box-shadow:inset 0 0 0 1px var(--lw-brand-line)}
 	#focusView,#dashView{--fv-line:var(--lw-line);--fv-ink2:var(--lw-ink2);--fv-ink3:var(--lw-ink3)}
 	#focusView{width:100%;max-width:900px;margin:0 auto}
-	#dashView .fv-garden{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
-	@media (max-width:480px){#dashView .fv-garden{grid-template-columns:repeat(2,minmax(0,1fr))}}
+	#fvGardenPanel{width:100%;max-width:440px;margin:auto;padding:8px 0}
+	#fvGardenHead:empty{display:none}
+	#dashView .fv-garden{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+	#dashView .fv-g{padding:20px 8px 16px}
 	.fv-empty{color:var(--fv-ink3);font-size:14px;padding:8px 2px}
-	#dashView:not(.hidden){display:flex;flex-direction:column;gap:16px}
+	#dashView:not(.hidden){display:flex;flex-direction:column;gap:16px;min-height:calc(100vh - 260px)}
 	.bal h3{flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:2px}
 	.bal-sub{font-size:12.5px;color:var(--fv-ink3);margin-bottom:12px}
 	.bal-chips{display:inline-flex;gap:4px}
@@ -240,18 +242,18 @@
 		.wk-slot{flex-basis:100%;margin:2px 3px -2px}
 	}
 	#calWrap:not(.hidden){display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;align-items:start}
-	#calSide{position:sticky;top:96px;max-height:calc(100vh - 112px);display:flex;flex-direction:column;gap:12px;min-height:0}
-	#basket,#places{flex:0 1 auto;display:flex;flex-direction:column;min-height:0;background:var(--lw-glass);border:1px solid var(--lw-line);border-radius:20px;padding:10px}
-	#places.hidden{display:none}
-	#plHead{display:flex;align-items:center;gap:8px;width:100%;padding:4px 6px;font-size:15px;font-weight:800;color:var(--lw-ink);text-align:left}
-	#plHead i{font-style:normal;font-size:12px;font-weight:700;color:var(--lw-brand);background:var(--lw-brand-bg);border-radius:999px;padding:1px 8px}
-	#plHead em{margin-left:auto;font-style:normal;color:var(--lw-ink3);transition:transform .15s}
-	#places.closed #plHead em{transform:rotate(-90deg)}
-	#plBody{display:flex;flex-direction:column;min-height:0;margin-top:8px}
-	#places.closed #plBody{display:none}
-	#plHint{margin:0 4px 8px;font-size:12px;line-height:1.4;color:var(--lw-ink3)}
-	#plList{display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0;padding:2px}
-	#plList .wk-chip{flex:none;cursor:grab}
+	#calSide{position:sticky;top:96px;max-height:calc(100vh - 112px);display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+	#calLists{display:contents}
+	#basket,.cl-box{flex:none;display:flex;flex-direction:column;min-height:0;background:var(--lw-glass);border:1px solid var(--lw-line);border-radius:20px;padding:10px}
+	.cl-head{display:flex;align-items:center;gap:8px;width:100%;padding:4px 6px;font-size:15px;font-weight:800;color:var(--lw-ink);text-align:left}
+	.cl-head i{font-style:normal;font-size:12px;font-weight:700;color:var(--lw-brand);background:var(--lw-brand-bg);border-radius:999px;padding:1px 8px}
+	.cl-head em{margin-left:auto;font-style:normal;color:var(--lw-ink3);transition:transform .15s}
+	.cl-box.closed .cl-head em{transform:rotate(-90deg)}
+	.cl-body{display:flex;flex-direction:column;min-height:0;margin-top:8px}
+	.cl-box.closed .cl-body{display:none}
+	.cl-hint{margin:0 4px 8px;font-size:12px;line-height:1.4;color:var(--lw-ink3)}
+	.cl-list{display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0;max-height:210px;padding:2px}
+	.cl-list .wk-chip{flex:none;cursor:grab}
 	#bkHead{display:flex;align-items:center;gap:8px;width:100%;padding:4px 6px;font-size:15px;font-weight:800;color:var(--lw-ink);text-align:left}
 	#bkHead i{font-style:normal;font-size:12px;font-weight:700;color:var(--lw-brand);background:var(--lw-brand-bg);border-radius:999px;padding:1px 8px}
 	#bkHead em{margin-left:auto;font-style:normal;color:var(--lw-ink3);transition:transform .15s}
@@ -263,13 +265,13 @@
 	#bkInput:focus{outline:none;border-color:var(--lw-brand-line);box-shadow:0 0 0 3px var(--lw-brand-bg)}
 	#bkAdd{width:36px;height:36px;flex:none;border-radius:12px;font-size:20px;line-height:1;color:var(--lw-brand);background:var(--lw-brand-bg);border:1px solid var(--lw-brand-line)}
 	#bkHint{margin:8px 4px;font-size:12px;line-height:1.4;color:var(--lw-ink3)}
-	#bkList{display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0;padding:2px}
+	#bkList{display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0;max-height:300px;padding:2px}
 	#bkList .wk-chip{flex:none}
 	@media (max-width:1299px){
 		#calWrap:not(.hidden){grid-template-columns:minmax(0,1fr);gap:12px}
 		#calSide{order:-1;position:static;max-height:none}
-		#bkList,#plList{flex-direction:row;flex-wrap:wrap;max-height:132px}
-		#bkList .wk-chip,#plList .wk-chip{max-width:100%}
+		#bkList,.cl-list{flex-direction:row;flex-wrap:wrap;max-height:132px}
+		#bkList .wk-chip,.cl-list .wk-chip{max-width:100%}
 		#bkInput{font-size:16px}
 	}
 	.mo-board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
@@ -416,7 +418,7 @@
 		const { done, skipped, remaining } = byKind(getTodaySummary(day === todayStr ? undefined : day));
 		const handled = done.length + skipped.length;
 		const hr = new Date().getHours();
-		hi.textContent = day === todayStr ? (hr < 12 ? _t('Good morning') : hr < 18 ? _t('Good afternoon') : _t('Good evening')) + ' 👋' : longDate;
+		hi.textContent = day === todayStr ? (hr < 5 ? _t('Good evening') : hr < 12 ? _t('Good morning') : hr < 18 ? _t('Good afternoon') : _t('Good evening')) + ' 👋' : longDate;
 		document.getElementById('fvSub').textContent = day === todayStr ? `${longDate} · ${_t('{n} to go', { n: remaining.length })}`
 			: day > todayStr ? _t('{n} planned', { n: remaining.length }) : _t('{n} of {total} done that day', { n: handled, total: handled + remaining.length });
 	}
@@ -534,8 +536,8 @@
 		if (!gardenRoot) gardenOwn = false;
 		const childrenOf = id => all.filter(t => (t.parent_id || null) === id);
 		const kids = id => childrenOf(id).flatMap(t => [t.id, ...kids(t.id)]);
-		const pl = placesTagIds();
-		const open = tiles.filter(t => !isFinished(t) && !isPlace(t, pl));
+		const listed = listTagIds();
+		const open = tiles.filter(t => !isFinished(t) && !isListed(t, listed));
 		const health = ids => {
 			const members = open.filter(t => (t.tags || []).some(id => ids.has(id)));
 			return members.length ? { avg: Math.round(members.reduce((s, t) => s + t.health, 0) / members.length), n: members.length } : null;
@@ -582,7 +584,7 @@
 		const head = document.getElementById('fvGardenHead');
 		if (!head) return;
 		if (!gardenRoot) {
-			head.innerHTML = `${esc(_t('Your garden'))} <small>${esc(_t('health by area'))}</small>`;
+			head.innerHTML = '';
 			return;
 		}
 		const path = [];
@@ -786,10 +788,10 @@
 	let basketClosed = false;
 	try { basketClosed = localStorage.getItem(BASKET_KEY) === '1'; } catch (e) {}
 	function basketItems() {
-		const pl = placesTagIds();
+		const listed = listTagIds();
 		return tiles.filter(t => {
 			const raw = rawTiles[t.id];
-			return raw && !isPlace(t, pl) && isOnce(t) && !raw.end_date && !isFinished(t)
+			return raw && !isListed(t, listed) && isOnce(t) && !raw.end_date && !isFinished(t)
 				&& !(raw.task_logs || []).some(l => l.status === 'done' || l.status === 'completed');
 		}).sort((a, b) => (rawTiles[b.id].pinned ? 1 : 0) - (rawTiles[a.id].pinned ? 1 : 0)
 			|| String(rawTiles[b.id].created_at || '').localeCompare(String(rawTiles[a.id].created_at || '')));
@@ -809,42 +811,60 @@
 		input.setAttribute('aria-label', input.placeholder);
 		document.getElementById('bkAdd').setAttribute('aria-label', input.placeholder);
 		document.getElementById('bkList').innerHTML = list.map(t => `<div class="wk-chip open" style="${tint(t)}" data-fv-open="${t.id}" title="${esc(t.name)}"><button type="button" class="wk-k" data-wk-tick="${t.id}" aria-label="${esc(_t('Done'))}"></button><span class="wk-nm" translate="no">${esc(t.name)}</span></div>`).join('');
-		renderPlaces();
+		renderLists();
 	}
 
-	// ---- Places: a list of place ideas under the basket. Its tiles are the ones
-	// tagged "places" (or a sub-tag of it). They stay out of the basket and the
-	// garden; dragging one onto a day makes a new dated tile and leaves the list
-	// as it is (caldrag.js). ----
-	const PLACES_KEY = 'lw_places_closed';
-	let placesClosed = false;
-	try { placesClosed = localStorage.getItem(PLACES_KEY) === '1'; } catch (e) {}
-	function placesTagIds() {
+	// ---- Lists: idea lists under the basket (places, restaurants, cooking,
+	// reading). A list is a tag with one of the names below; its tiles (and those
+	// of its sub-tags) show in their own section and stay out of the basket and the
+	// garden. Dragging one onto a day makes a new dated tile and leaves the list as
+	// it is (caldrag.js). ----
+	const LISTS = [
+		{ key: 'places', icon: '📍', names: ['places', 'place', 'yerler', 'mekanlar'] },
+		{ key: 'restaurants', icon: '🍽️', names: ['restaurants', 'restaurant', 'restoranlar', 'restoran'] },
+		{ key: 'cooking', icon: '🍳', names: ['cooking', 'recipes', 'yemek', 'tarifler'] },
+		{ key: 'reading', icon: '📚', names: ['reading', 'books', 'okuma', 'kitaplar'] }
+	];
+	const LISTS_KEY = 'lw_lists_closed';
+	let listsClosed = [];
+	try { listsClosed = JSON.parse(localStorage.getItem(LISTS_KEY) || '[]'); } catch (e) {}
+	if (!Array.isArray(listsClosed)) listsClosed = [];
+	// The lists the user has a tag for, each with its tag and the ids of its subtree.
+	function listDefs() {
 		const all = TAGS || [];
-		const root = all.find(t => String(t.name || '').trim().toLowerCase() === 'places');
-		if (!root) return new Set();
-		const ids = new Set([root.id]);
-		for (let grew = true; grew;) {
-			grew = false;
-			for (const t of all) if (t.parent_id && ids.has(t.parent_id) && !ids.has(t.id)) { ids.add(t.id); grew = true; }
-		}
-		return ids;
+		const norm = s => String(s || '').trim().toLocaleLowerCase('tr');
+		return LISTS.map(def => {
+			const tag = all.find(t => !t.parent_id && def.names.includes(norm(t.name))) || all.find(t => def.names.includes(norm(t.name)));
+			if (!tag) return null;
+			const ids = new Set([tag.id]);
+			for (let grew = true; grew;) {
+				grew = false;
+				for (const t of all) if (t.parent_id && ids.has(t.parent_id) && !ids.has(t.id)) { ids.add(t.id); grew = true; }
+			}
+			return { ...def, tag, ids };
+		}).filter(Boolean);
 	}
-	const isPlace = (t, ids) => ids.size > 0 && (t.tags || []).some(id => ids.has(id));
-	window.placesTagIds = placesTagIds;
-	function renderPlaces() {
-		const box = document.getElementById('places');
+	function listTagIds() {
+		const out = new Set();
+		listDefs().forEach(d => d.ids.forEach(id => out.add(id)));
+		return out;
+	}
+	const isListed = (t, ids) => ids.size > 0 && (t.tags || []).some(id => ids.has(id));
+	window.listTagIds = listTagIds;
+	function renderLists() {
+		const box = document.getElementById('calLists');
 		if (!box) return;
-		const pl = placesTagIds();
-		const list = tiles.filter(t => isPlace(t, pl) && !isFinished(t))
-			.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base', numeric: true }));
-		box.classList.toggle('hidden', !pl.size);
-		box.classList.toggle('closed', placesClosed);
-		const head = document.getElementById('plHead');
-		head.setAttribute('aria-expanded', String(!placesClosed));
-		head.innerHTML = `<span>📍 ${esc(_t('Places'))}</span><i>${list.length}</i><em aria-hidden="true">▾</em>`;
-		document.getElementById('plHint').textContent = list.length ? _t('Drag a place onto a day to plan a visit. The list stays as it is.') : _t('No places yet. Tag a tile with "places" to add it here.');
-		document.getElementById('plList').innerHTML = list.map(t => `<div class="wk-chip open" style="${tint(t)}" data-place="${t.id}" title="${esc(t.name)}"><span class="wk-nm" translate="no">📍 ${esc(t.name)}</span></div>`).join('');
+		const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base', numeric: true });
+		box.innerHTML = listDefs().map(d => {
+			const list = tiles.filter(t => isListed(t, d.ids) && !isFinished(t)).sort(byName);
+			const closed = listsClosed.includes(d.key);
+			const hint = list.length ? _t('Drag one onto a day to plan it. The list stays as it is.') : _t('Nothing here yet. Tag a tile with "{tag}" to add it.', { tag: d.tag.name });
+			return `<aside class="cl-box${closed ? ' closed' : ''}" data-list="${d.key}">
+				<button type="button" class="cl-head" data-list-toggle="${d.key}" aria-expanded="${!closed}"><span>${d.icon} <span translate="no">${esc(d.tag.name)}</span></span><i>${list.length}</i><em aria-hidden="true">▾</em></button>
+				<div class="cl-body"><p class="cl-hint">${esc(hint)}</p>
+				<div class="cl-list">${list.map(t => `<div class="wk-chip open" style="${tint(t)}" data-list-item="${t.id}" title="${esc(t.name)}"><span class="wk-nm" translate="no">${d.icon} ${esc(t.name)}</span></div>`).join('')}</div></div>
+			</aside>`;
+		}).join('');
 	}
 	async function addToBasket() {
 		const input = document.getElementById('bkInput');
@@ -1136,20 +1156,14 @@
 							<div id="bkList"></div>
 						</div>
 					</aside>
-					<aside id="places" class="hidden">
-						<button type="button" id="plHead" aria-controls="plBody"></button>
-						<div id="plBody">
-							<p id="plHint"></p>
-							<div id="plList"></div>
-						</div>
-					</aside>
+					<div id="calLists"></div>
 				</div>
 			</div>
 			<section id="dashView" class="flex-1 hidden">
 				<div class="fv-card fv-panel hidden" id="ltPanel"></div><!-- life tree: parked for now, remove "hidden" to bring it back -->
 
-				<div class="fv-card fv-panel" id="fvGardenPanel">
-					<h3 id="fvGardenHead">${esc(_t('Your garden'))} <small>${esc(_t('health by area'))}</small></h3>
+				<div class="fv-panel" id="fvGardenPanel">
+					<h3 id="fvGardenHead"></h3>
 					<div class="fv-garden" id="fvGarden"></div>
 				</div>
 			</section>
@@ -1224,15 +1238,17 @@
 			if (el.dataset.wkTick) await logFromQueue(el.dataset.wkTick, 'done');
 			else openTilePopup(el.dataset.fvOpen);
 		});
-		document.getElementById('places').addEventListener('click', e => {
-			if (e.target.closest('#plHead')) {
-				placesClosed = !placesClosed;
-				try { localStorage.setItem(PLACES_KEY, placesClosed ? '1' : '0'); } catch (err) {}
-				renderPlaces();
+		document.getElementById('calLists').addEventListener('click', e => {
+			const toggle = e.target.closest('[data-list-toggle]');
+			if (toggle) {
+				const key = toggle.dataset.listToggle;
+				listsClosed = listsClosed.includes(key) ? listsClosed.filter(k => k !== key) : [...listsClosed, key];
+				try { localStorage.setItem(LISTS_KEY, JSON.stringify(listsClosed)); } catch (err) {}
+				renderLists();
 				return;
 			}
-			const el = e.target.closest('[data-place]');
-			if (el) openTilePopup(el.dataset.place);
+			const el = e.target.closest('[data-list-item]');
+			if (el) openTilePopup(el.dataset.listItem);
 		});
 		document.getElementById('monthView').addEventListener('click', e => {
 			const el = e.target.closest('[data-fv-kind],[data-mo-tod],[data-cal-shift],[data-fv-open],[data-day-open]');
