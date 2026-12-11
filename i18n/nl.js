@@ -675,5 +675,11 @@ window.I18N_MESSAGES.nl = {
 	"Added to the basket": "Aan de mand toegevoegd",
 	"Couldn't undo": "Ongedaan maken mislukt",
 	"Drag one onto a day to plan it. The list stays as it is.": "Sleep er een naar een dag om het te plannen. De lijst blijft zoals hij is.",
-	"Nothing here yet. Tag a tile with \"{tag}\" to add it.": "Nog niets hier. Tag een tegel met \"{tag}\" om hem toe te voegen."
+	"Description": "Beschrijving",
+	"Edit item": "Item bewerken",
+	"New item": "Nieuw item",
+	"Optional: address, link, a note…": "Optioneel: adres, link, een notitie…",
+	"Add to {list}": "Toevoegen aan {list}",
+	"Delete this item from the list?": "Dit item uit de lijst verwijderen?",
+	"Nothing here yet. Tap + to add one.": "Nog niets hier. Tik op + om er een toe te voegen."
 };

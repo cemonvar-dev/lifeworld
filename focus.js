@@ -245,7 +245,27 @@
 	#calSide{position:sticky;top:96px;max-height:calc(100vh - 112px);display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 	#calLists{display:contents}
 	#basket,.cl-box{flex:none;display:flex;flex-direction:column;min-height:0;background:var(--lw-glass);border:1px solid var(--lw-line);border-radius:20px;padding:10px}
-	.cl-head{display:flex;align-items:center;gap:8px;width:100%;padding:4px 6px;font-size:15px;font-weight:800;color:var(--lw-ink);text-align:left}
+	.cl-top{display:flex;align-items:center;gap:6px}
+	.cl-add{width:30px;height:30px;flex:none;border-radius:10px;font-size:18px;line-height:1;color:var(--lw-brand);background:var(--lw-brand-bg);border:1px solid var(--lw-brand-line)}
+	.cl-add:hover{filter:brightness(.97)}
+	#listItemOverlay{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:16px;background:var(--lw-veil);backdrop-filter:blur(4px)}
+	#listItemOverlay.open{display:flex}
+	#listItemOverlay .li-card{width:100%;max-width:400px;background:var(--lw-surface);color:var(--lw-ink);border:1px solid var(--lw-line);border-radius:22px;padding:20px;box-shadow:0 20px 50px rgba(60,45,120,.18)}
+	#listItemOverlay h3{font-size:17px;font-weight:800;margin:0 0 14px}
+	#listItemOverlay .li-lbl{display:block;font-size:12px;font-weight:700;color:var(--lw-ink2);margin:10px 2px 5px}
+	#liName,#liNotes{width:100%;padding:9px 12px;border-radius:12px;border:1px solid var(--lw-line);background:var(--lw-soft);color:var(--lw-ink);font-size:14px;font-family:inherit}
+	#liNotes{resize:vertical;min-height:84px;line-height:1.45}
+	#liName:focus,#liNotes:focus{outline:none;border-color:var(--lw-brand-line);box-shadow:0 0 0 3px var(--lw-brand-bg)}
+	#listItemOverlay .li-err{margin:8px 2px 0;font-size:12px;color:var(--lw-late)}
+	#listItemOverlay .li-btns{display:flex;align-items:center;gap:8px;margin-top:16px}
+	#listItemOverlay .li-btns span{flex:1}
+	#listItemOverlay .li-btns button{padding:8px 14px;border-radius:12px;font-size:14px;font-weight:700}
+	#listItemOverlay .li-pri{color:var(--lw-brand);background:var(--lw-brand-bg);border:1px solid var(--lw-brand-line)}
+	#listItemOverlay .li-pri:disabled{opacity:.5}
+	#listItemOverlay .li-sec{color:var(--lw-ink2)}
+	#listItemOverlay .li-del{color:var(--lw-late)}
+	@media (max-width:640px){#liName,#liNotes{font-size:16px}}
+	.cl-head{display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:4px 6px;font-size:15px;font-weight:800;color:var(--lw-ink);text-align:left}
 	.cl-head i{font-style:normal;font-size:12px;font-weight:700;color:var(--lw-brand);background:var(--lw-brand-bg);border-radius:999px;padding:1px 8px}
 	.cl-head em{margin-left:auto;font-style:normal;color:var(--lw-ink3);transition:transform .15s}
 	.cl-box.closed .cl-head em{transform:rotate(-90deg)}
@@ -858,13 +878,124 @@
 		box.innerHTML = listDefs().map(d => {
 			const list = tiles.filter(t => isListed(t, d.ids) && !isFinished(t)).sort(byName);
 			const closed = listsClosed.includes(d.key);
-			const hint = list.length ? _t('Drag one onto a day to plan it. The list stays as it is.') : _t('Nothing here yet. Tag a tile with "{tag}" to add it.', { tag: d.tag.name });
+			const hint = list.length ? _t('Drag one onto a day to plan it. The list stays as it is.') : _t('Nothing here yet. Tap + to add one.');
 			return `<aside class="cl-box${closed ? ' closed' : ''}" data-list="${d.key}">
-				<button type="button" class="cl-head" data-list-toggle="${d.key}" aria-expanded="${!closed}"><span>${d.icon} <span translate="no">${esc(d.tag.name)}</span></span><i>${list.length}</i><em aria-hidden="true">▾</em></button>
+				<div class="cl-top"><button type="button" class="cl-head" data-list-toggle="${d.key}" aria-expanded="${!closed}"><span>${d.icon} <span translate="no">${esc(d.tag.name)}</span></span><i>${list.length}</i><em aria-hidden="true">▾</em></button><button type="button" class="cl-add" data-list-add="${d.key}" aria-label="${esc(_t('Add to {list}', { list: d.tag.name }))}">+</button></div>
 				<div class="cl-body"><p class="cl-hint">${esc(hint)}</p>
-				<div class="cl-list">${list.map(t => `<div class="wk-chip open" style="${tint(t)}" data-list-item="${t.id}" title="${esc(t.name)}"><span class="wk-nm" translate="no">${d.icon} ${esc(t.name)}</span></div>`).join('')}</div></div>
+				<div class="cl-list">${list.map(t => { const note = (rawTiles[t.id] || {}).notes || ''; return `<div class="wk-chip open" style="${tint(t)}" data-list-item="${t.id}" title="${esc(note ? `${t.name}\n${note}` : t.name)}"><span class="wk-nm" translate="no">${d.icon} ${esc(t.name)}</span></div>`; }).join('')}</div></div>
 			</aside>`;
 		}).join('');
+	}
+
+	// A list item has only a name and a description, so it gets its own small
+	// window instead of the full tile popup. id null = a new item for listKey.
+	let itemModal = null;
+	function openListItem(listKey, id) {
+		const d = listDefs().find(x => x.key === listKey) || (id && listDefs().find(x => isListed(tiles.find(t => t.id === id) || {}, x.ids)));
+		if (!d) return;
+		const raw = id ? rawTiles[id] : null;
+		if (id && !raw) return;
+		if (!itemModal) {
+			itemModal = document.createElement('div');
+			itemModal.id = 'listItemOverlay';
+			itemModal.innerHTML = `<div class="li-card" role="dialog" aria-modal="true" aria-labelledby="liTitle">
+				<h3 id="liTitle"></h3>
+				<label class="li-lbl" for="liName"></label>
+				<input id="liName" type="text" maxlength="200" autocomplete="off">
+				<label class="li-lbl" for="liNotes"></label>
+				<textarea id="liNotes" rows="4" maxlength="4000"></textarea>
+				<p id="liError" class="li-err" hidden></p>
+				<div class="li-btns"><button type="button" id="liDelete" class="li-del"></button><span></span><button type="button" id="liCancel" class="li-sec"></button><button type="button" id="liSave" class="li-pri"></button></div>
+			</div>`;
+			document.body.appendChild(itemModal);
+			itemModal.addEventListener('click', e => { if (e.target === itemModal) closeListItem(); });
+			itemModal.querySelector('#liCancel').addEventListener('click', closeListItem);
+			itemModal.querySelector('#liSave').addEventListener('click', saveListItem);
+			itemModal.querySelector('#liDelete').addEventListener('click', deleteListItem);
+			itemModal.querySelector('#liName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveListItem(); } });
+			itemModal.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeListItem(); } });
+		}
+		itemModal.dataset.list = d.key;
+		itemModal.dataset.id = id || '';
+		const $m = s => itemModal.querySelector(s);
+		$m('#liTitle').innerHTML = `${d.icon} <span translate="no">${esc(d.tag.name)}</span> · ${esc(id ? _t('Edit item') : _t('New item'))}`;
+		$m('label[for="liName"]').textContent = _t('Name');
+		$m('label[for="liNotes"]').textContent = _t('Description');
+		$m('#liNotes').placeholder = _t('Optional: address, link, a note…');
+		$m('#liCancel').textContent = _t('Cancel');
+		$m('#liSave').textContent = _t('Save');
+		$m('#liDelete').textContent = _t('Delete');
+		$m('#liDelete').hidden = !id;
+		$m('#liName').value = raw ? raw.name || '' : '';
+		$m('#liNotes').value = raw ? raw.notes || '' : '';
+		$m('#liError').hidden = true;
+		$m('#liSave').disabled = false;
+		itemModal.classList.add('open');
+		$m('#liName').focus();
+	}
+	function closeListItem() { itemModal?.classList.remove('open'); }
+	function listItemError() {
+		const el = itemModal.querySelector('#liError');
+		el.textContent = _t("That didn't save. Please try again.");
+		el.hidden = false;
+	}
+	async function saveListItem() {
+		const $m = s => itemModal.querySelector(s);
+		const name = $m('#liName').value.trim();
+		const notes = $m('#liNotes').value.trim() || null;
+		if (!name) { $m('#liName').focus(); return; }
+		const save = $m('#liSave');
+		if (save.disabled) return;
+		save.disabled = true;
+		const id = itemModal.dataset.id;
+		try {
+			if (id) {
+				const raw = rawTiles[id];
+				const patch = {};
+				if (name !== raw.name) patch.name = name;
+				if (notes !== (raw.notes || null)) patch.notes = notes;
+				if (Object.keys(patch).length) {
+					const { error } = await supa.from('tasks').update(patch).eq('id', id);
+					if (error) throw error;
+					Object.assign(raw, patch);
+					const tile = tiles.find(t => t.id === id);
+					if (tile && patch.name) tile.name = name;
+				}
+			} else {
+				const d = listDefs().find(x => x.key === itemModal.dataset.list);
+				if (!d) throw new Error('list tag missing');
+				const created = await createTileByName(name, 'once', { tagIds: [d.tag.id], endDate: null, open: false });
+				if (!created) throw new Error('create failed');
+				if (notes) {
+					const { error } = await supa.from('tasks').update({ notes }).eq('id', created.id);
+					if (!error) created.notes = notes;
+				}
+				window.track?.('list_item_added', { list: d.key });
+			}
+		} catch (e) {
+			console.error('List item save error:', e);
+			listItemError();
+			save.disabled = false;
+			return;
+		}
+		closeListItem();
+		if (typeof applyFilters === 'function') applyFilters();
+		renderLists();
+	}
+	async function deleteListItem() {
+		const id = itemModal.dataset.id;
+		if (!id || !confirm(_t('Delete this item from the list?'))) return;
+		await supa.from('task_logs').delete().eq('task_id', id);
+		await supa.from('task_frequency_days').delete().eq('task_id', id);
+		const { error } = await supa.from('tasks').delete().eq('id', id);
+		if (error) { listItemError(); return; }
+		delete rawTiles[id];
+		const i = tiles.findIndex(t => t.id === id);
+		if (i >= 0) tiles.splice(i, 1);
+		closeListItem();
+		if (typeof applyFilters === 'function') applyFilters();
+		if (typeof scheduleReminders === 'function') scheduleReminders();
+		renderLists();
 	}
 	async function addToBasket() {
 		const input = document.getElementById('bkInput');
@@ -1247,8 +1378,10 @@
 				renderLists();
 				return;
 			}
+			const add = e.target.closest('[data-list-add]');
+			if (add) { openListItem(add.dataset.listAdd, null); return; }
 			const el = e.target.closest('[data-list-item]');
-			if (el) openTilePopup(el.dataset.listItem);
+			if (el) openListItem(el.closest('[data-list]')?.dataset.list, el.dataset.listItem);
 		});
 		document.getElementById('monthView').addEventListener('click', e => {
 			const el = e.target.closest('[data-fv-kind],[data-mo-tod],[data-cal-shift],[data-fv-open],[data-day-open]');
