@@ -671,10 +671,9 @@ window.I18N_MESSAGES.it = {
 	"No tasks waiting for a date. Add one, or drag a planned task here.": "Nessuna attività senza data. Aggiungine una o trascina qui un'attività pianificata.",
 	"Add a task without a date": "Aggiungi un'attività senza data",
 	"Moved to the basket": "Spostata nel cesto",
-	"Places": "Luoghi",
-	"Drag a place onto a day to plan a visit. The list stays as it is.": "Trascina un luogo su un giorno per pianificare una visita. La lista resta com'è.",
-	"No places yet. Tag a tile with \"places\" to add it here.": "Ancora nessun luogo. Etichetta una tessera con \"places\" per aggiungerla qui.",
 	"Planned for {date}": "Pianificato per {date}",
 	"Added to the basket": "Aggiunto al cestino",
-	"Couldn't undo": "Impossibile annullare"
+	"Couldn't undo": "Impossibile annullare",
+	"Drag one onto a day to plan it. The list stays as it is.": "Trascinane uno su un giorno per pianificarlo. La lista resta com'è.",
+	"Nothing here yet. Tag a tile with \"{tag}\" to add it.": "Ancora niente qui. Etichetta una tessera con \"{tag}\" per aggiungerla."
 };
