@@ -167,7 +167,10 @@
 			</div>
 		</header>
 
-		<div id="searchChips" class="hidden mb-4 flex items-center flex-wrap gap-2"></div>
+		<!-- Row under the header: filter chips left, view tabs right (focus.js adds #viewTabs here) -->
+		<div id="subBar">
+			<div id="searchChips" class="hidden mb-4 flex items-center flex-wrap gap-2"></div>
+		</div>
 		<div id="searchTagMatches" class="hidden mb-4 flex items-center flex-wrap gap-2"></div>
 
 		<!-- Calendar Modal -->
@@ -474,7 +477,7 @@
 	</nav>
 
 	<script src="app.js?v=0.6.4"></script>
-	<script src="focus.js?v=18"></script>
+	<script src="focus.js?v=19"></script>
 	<script src="tree.js?v=1"></script>
 	<script src="coach.js?v=3"></script>
 	<script src="feedback.js?v=1"></script>

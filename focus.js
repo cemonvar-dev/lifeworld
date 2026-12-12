@@ -34,6 +34,11 @@
 	#viewTabs button{white-space:nowrap}
 	@media (max-width:420px){#viewTabs{gap:2px;padding:3px}#viewTabs button{padding:0 8px;font-size:12.5px;gap:3px}}
 	@media (max-width:480px){#viewTabs{overflow-x:auto;scrollbar-width:none}#viewTabs button{padding:0 5px;font-size:12px;gap:2px}}
+	@media (min-width:1100px){
+		#subBar{display:flex;align-items:center;gap:16px;margin:-12px 0 16px}
+		#subBar #searchChips{flex:1;min-width:0;margin:0}
+		#subBar #viewTabs{flex:none;margin:0 0 0 auto}
+	}
 	#viewTabs button.on{background:var(--lw-brand-bg);color:var(--lw-brand);box-shadow:inset 0 0 0 1px var(--lw-brand-line)}
 	#focusView,#dashView{--fv-line:var(--lw-line);--fv-ink2:var(--lw-ink2);--fv-ink3:var(--lw-ink3)}
 	#focusView{width:100%;max-width:900px;margin:0 auto}
@@ -1268,14 +1273,15 @@
 		document.head.appendChild(style);
 		gallerySection.insertAdjacentHTML('afterbegin', `<div class="fv-kinds" id="tlKinds" role="group" aria-label="${esc(_t('View'))}" style="display:none"></div>`);
 		document.getElementById('tlKinds').addEventListener('click', e => { const b = e.target.closest('[data-fv-kind]'); if (b) setKind(b.dataset.fvKind); });
-		gallerySection.insertAdjacentHTML('beforebegin', `
+		document.getElementById('subBar').insertAdjacentHTML('beforeend', `
 			<nav id="viewTabs" aria-label="${esc(_t('View'))}">
 				<button type="button" data-view="dashboard">📊 <span>${esc(_t('Dashboard'))}</span></button>
 				<button type="button" data-view="today">☀️ <span>${esc(_t('Today'))}</span></button>
 				<button type="button" data-view="week">🗓️ <span>${esc(_t('Week'))}</span></button>
 				<button type="button" data-view="month">📆 <span>${esc(_t('Month'))}</span></button>
 				<button type="button" data-view="tiles">🪴 <span>${esc(_t('All tiles'))}</span></button>
-			</nav>
+			</nav>`);
+		gallerySection.insertAdjacentHTML('beforebegin', `
 			<div id="calWrap" class="flex-1 hidden">
 				<div class="min-w-0"><section id="weekView" class="hidden"></section><section id="monthView" class="hidden"></section></div>
 				<div id="calSide">
