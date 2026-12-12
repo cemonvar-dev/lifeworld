@@ -1343,7 +1343,11 @@
 			const tile = e.target.closest('[data-fv-open]');
 			if (tile) { openTilePopup(tile.dataset.fvOpen); return; }
 			const el = e.target.closest('[data-fv-tag]');
-			if (el && window.openTagList) window.openTagList(el.dataset.fvTag);
+			if (el && window.openTagList) {   // an area's tasks live in All tiles, filtered to that area
+				window.openTagList(el.dataset.fvTag);
+				setView('tiles');
+				window.scrollTo(0, 0);
+			}
 		});
 		document.getElementById('weekView').addEventListener('click', async e => {
 			const el = e.target.closest('[data-fv-kind],[data-wk-tick],[data-wk-skip],[data-cal-shift],[data-fv-open],[data-day-open]');
