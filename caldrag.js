@@ -126,6 +126,11 @@
 		window.track?.('list_item_planned', { to: day ? 'day' : 'basket' });
 		const created = await createTileByName(raw.name, 'once', { endDate: day, tagIds, open: false });
 		if (!created) { toast(_t("That didn't save. Please try again.")); return; }
+		// The description comes along, so the plan keeps the address or link.
+		if (raw.notes) {
+			const { error } = await supa.from('tasks').update({ notes: raw.notes }).eq('id', created.id);
+			if (!error) created.notes = raw.notes;
+		}
 		window.refreshFocusView?.();
 		toast(day ? _t('Planned for {date}', { date: fmtDay(day) }) : _t('Added to the basket'), async () => {
 			window.track?.('list_item_plan_undone');

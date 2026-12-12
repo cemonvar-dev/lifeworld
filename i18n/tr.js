@@ -675,5 +675,11 @@ window.I18N_MESSAGES.tr = {
 	"Added to the basket": "Sepete eklendi",
 	"Couldn't undo": "Geri alınamadı",
 	"Drag one onto a day to plan it. The list stays as it is.": "Birini güne sürükleyerek planla. Liste olduğu gibi kalır.",
-	"Nothing here yet. Tag a tile with \"{tag}\" to add it.": "Burada henüz bir şey yok. Eklemek için bir tile'ı \"{tag}\" ile etiketle."
+	"Description": "Açıklama",
+	"Edit item": "Öğeyi düzenle",
+	"New item": "Yeni öğe",
+	"Optional: address, link, a note…": "İsteğe bağlı: adres, link, not…",
+	"Add to {list}": "{list} listesine ekle",
+	"Delete this item from the list?": "Bu öğe listeden silinsin mi?",
+	"Nothing here yet. Tap + to add one.": "Burada henüz bir şey yok. Eklemek için + işaretine dokun."
 };

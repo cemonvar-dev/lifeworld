@@ -675,5 +675,11 @@ window.I18N_MESSAGES.de = {
 	"Added to the basket": "In den Korb gelegt",
 	"Couldn't undo": "Rückgängig machen fehlgeschlagen",
 	"Drag one onto a day to plan it. The list stays as it is.": "Zieh einen Eintrag auf einen Tag, um ihn zu planen. Die Liste bleibt, wie sie ist.",
-	"Nothing here yet. Tag a tile with \"{tag}\" to add it.": "Noch nichts hier. Markiere eine Kachel mit „{tag}“, um sie hinzuzufügen."
+	"Description": "Beschreibung",
+	"Edit item": "Eintrag bearbeiten",
+	"New item": "Neuer Eintrag",
+	"Optional: address, link, a note…": "Optional: Adresse, Link, Notiz…",
+	"Add to {list}": "Zu {list} hinzufügen",
+	"Delete this item from the list?": "Diesen Eintrag aus der Liste löschen?",
+	"Nothing here yet. Tap + to add one.": "Noch nichts hier. Tippe auf +, um etwas hinzuzufügen."
 };

@@ -675,5 +675,11 @@ window.I18N_MESSAGES.fr = {
 	"Added to the basket": "Ajouté au panier",
 	"Couldn't undo": "Impossible d'annuler",
 	"Drag one onto a day to plan it. The list stays as it is.": "Fais-en glisser un sur un jour pour le planifier. La liste ne change pas.",
-	"Nothing here yet. Tag a tile with \"{tag}\" to add it.": "Rien ici pour l'instant. Ajoute l'étiquette « {tag} » à une tuile pour l'ajouter."
+	"Description": "Description",
+	"Edit item": "Modifier l'élément",
+	"New item": "Nouvel élément",
+	"Optional: address, link, a note…": "Facultatif : adresse, lien, une note…",
+	"Add to {list}": "Ajouter à {list}",
+	"Delete this item from the list?": "Supprimer cet élément de la liste ?",
+	"Nothing here yet. Tap + to add one.": "Rien ici pour l'instant. Touche + pour en ajouter un."
 };
