@@ -63,6 +63,20 @@ h1,h2,h3{line-height:1.15;margin:0;letter-spacing:-.01em}
 .cta-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:30px}
 .fine{margin:16px 0 0;color:var(--ink3);font-size:14px;font-weight:600}
 
+/* A few decorative icons either side of the headline; hidden where there is no side room */
+.hero > .wrap{position:relative}
+.hero-icons{display:none}
+@media (min-width:1000px){
+  .hero-icons{display:block}
+  .hero-icons span{position:absolute;display:grid;place-items:center;width:56px;height:56px;border-radius:20px;font-size:26px;border:1px solid var(--line);box-shadow:var(--shadow-sm);transform:rotate(var(--tilt))}
+  .hero-icons span:nth-child(1){left:9%;top:24px;background:var(--done-bg);--tilt:-8deg}
+  .hero-icons span:nth-child(2){left:3%;top:146px;background:var(--sky-bg);--tilt:6deg}
+  .hero-icons span:nth-child(3){left:8%;top:268px;background:var(--pink-bg);--tilt:-5deg}
+  .hero-icons span:nth-child(4){right:9%;top:24px;background:var(--peach-bg);--tilt:8deg}
+  .hero-icons span:nth-child(5){right:3%;top:146px;background:var(--mint-bg);--tilt:-6deg}
+  .hero-icons span:nth-child(6){right:8%;top:268px;background:var(--brand-bg);--tilt:5deg}
+}
+
 /* ---------- Drawn UI pieces (HTML/CSS, so they stay sharp at any size) ---------- */
 .ui-card{background:var(--surface);border:1px solid var(--line);border-radius:26px;box-shadow:var(--shadow);text-align:left}
 .ui-ring{--p:60;--c:var(--brand);width:76px;height:76px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:32px;
