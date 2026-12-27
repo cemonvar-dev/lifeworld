@@ -633,6 +633,7 @@ window.I18N_MESSAGES.nl = {
 	"General": "Algemeen",
 	"See all tasks": "Alle taken bekijken",
 	"Nothing open here right now.": "Hier staat nu niets open.",
+	"All done": "Alles gedaan",
 	"Nice!": "Top!",
 	"{name} grew to {label}!": "{name} is nu {label}!",
 	"Week": "Week",

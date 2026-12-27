@@ -633,6 +633,7 @@ window.I18N_MESSAGES.it = {
 	"General": "Generale",
 	"See all tasks": "Vedi tutte le attività",
 	"Nothing open here right now.": "Al momento qui non c’è nulla di aperto.",
+	"All done": "Tutto fatto",
 	"Nice!": "Ottimo!",
 	"{name} grew to {label}!": "{name} ora è {label}!",
 	"Week": "Settimana",

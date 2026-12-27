@@ -633,6 +633,7 @@ window.I18N_MESSAGES.tr = {
 	"General": "Genel",
 	"See all tasks": "Tüm görevleri gör",
 	"Nothing open here right now.": "Şu an burada açık bir şey yok.",
+	"All done": "Hepsi bitti",
 	"Nice!": "Süper!",
 	"{name} grew to {label}!": "{name} artık {label}!",
 	"Week": "Hafta",

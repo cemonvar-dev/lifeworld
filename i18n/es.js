@@ -633,6 +633,7 @@ window.I18N_MESSAGES.es = {
 	"General": "General",
 	"See all tasks": "Ver todas las tareas",
 	"Nothing open here right now.": "Ahora no hay nada abierto aquí.",
+	"All done": "Todo hecho",
 	"Nice!": "¡Genial!",
 	"{name} grew to {label}!": "¡{name} ahora está {label}!",
 	"Week": "Semana",

@@ -161,6 +161,8 @@
 	.fv-g .fv-plant{margin:0 auto 6px}
 	.fv-g b{display:block;font-size:12.5px;font-weight:700;color:var(--lw-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 	.fv-g small{font-size:11px;color:var(--fv-ink3)}
+	.fv-g.done{opacity:.65}
+	.fv-g.done:hover{opacity:1}
 	.fv-g .more{color:var(--fv-ink3);font-weight:800;margin-left:3px}
 	.fv-crumbs{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;min-width:0}
 	.fv-crumbs button{font:inherit;color:var(--fv-ink3);border-radius:8px;padding:0 2px}
@@ -360,14 +362,14 @@
 	const healthIcon = tile => tilePlant({ status: tile.taskStatus }, tile.health).emoji;
 
 	// Ring that fills with health, the tile's health icon in the middle.
-	function plant(tile, size, fromHealth) {
+	function plant(tile, size, fromHealth, icon) {
 		const r = size / 2 - 5, c = 2 * Math.PI * r;
 		const h = fromHealth ?? tile.health;
 		const stroke = tint(tile) ? 'var(--a)' : '#9f93ec';
 		return `<div class="fv-plant" style="width:${size}px;height:${size}px" data-c="${c}"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">
 			<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="var(--lw-surface)" stroke="var(--lw-glass)" stroke-width="6"/>
 			<circle class="arc" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${stroke}" stroke-opacity=".6" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - h / 100)}"/>
-			</svg><span style="font-size:${Math.round(size * .42)}px">${tilePlant({ status: tile.taskStatus }, h).emoji}</span></div>`;
+			</svg><span style="font-size:${Math.round(size * .42)}px">${icon || tilePlant({ status: tile.taskStatus }, h).emoji}</span></div>`;
 	}
 
 	// Today's list: only what is scheduled for today (no overdue items from
@@ -555,6 +557,19 @@
 	// tapping an area drills into its sub-areas; at the last level it shows the tag's tiles.
 	let gardenRoot = null; // tag id we've drilled into, null = top level (not persisted)
 	let gardenOwn = false; // showing only the tiles tagged with gardenRoot itself (its "General" card)
+	// An area whose tasks are all completed stays in the garden for a while instead of vanishing.
+	const DONE_AREA_DAYS = 30;
+	// Day a completed task was finished. completed_at needs scripts/task-completed-at.sql;
+	// without it, the latest day we know of: last done check-in, planned day or creation.
+	function finishedOn(t) {
+		const raw = rawTiles[t.id] || {};
+		const day = v => { const d = new Date(v); return isNaN(d) ? '' : toDay(d); };
+		if (raw.completed_at) return day(raw.completed_at);
+		const today = todayLocal();
+		const known = [raw.end_date, t.lastDone && String(t.lastDone).slice(0, 10), t.createdAt && day(t.createdAt)];
+		return known.filter(d => d && d <= today).sort().pop() || '';
+	}
+	const toDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 	function renderGarden() {
 		const all = TAGS || [];
 		if (gardenRoot && !TAGS_BY_ID[gardenRoot]) gardenRoot = null;
@@ -568,12 +583,16 @@
 			return members.length ? { avg: Math.round(members.reduce((s, t) => s + t.health, 0) / members.length), n: members.length } : null;
 		};
 		const subtree = id => new Set([id, ...kids(id)]);
+		const since = new Date(todayLocal() + 'T00:00:00');
+		since.setDate(since.getDate() - DONE_AREA_DAYS);
+		const recent = tiles.filter(t => t.taskStatus === 'completed' && !isListed(t, listed) && finishedOn(t) >= toDay(since));
+		const justDone = ids => recent.some(t => (t.tags || []).some(id => ids.has(id)));
 		const cards = childrenOf(gardenRoot).map(tag => {
-			const h = health(subtree(tag.id));
-			if (!h) return null;
-			return { tag, ...h };
+			const ids = subtree(tag.id), h = health(ids);
+			if (h) return { tag, ...h };
+			return justDone(ids) ? { tag, avg: 100, done: true } : null;
 		}).filter(Boolean)
-			.sort((a, b) => String(a.tag.name || '').localeCompare(String(b.tag.name || ''), undefined, { sensitivity: 'base', numeric: true }));
+			.sort((a, b) => !!a.done - !!b.done || String(a.tag.name || '').localeCompare(String(b.tag.name || ''), undefined, { sensitivity: 'base', numeric: true }));
 		renderGardenHead();
 		const box = document.getElementById('fvGarden');
 		// Last level: no sub-areas left to open, so show the tiles themselves, weakest first.
@@ -595,13 +614,13 @@
 			box.innerHTML = `<div class="fv-empty">${esc(_t('Tag your tiles to see how each area of your life is doing.'))}</div>`;
 			return;
 		}
-		box.innerHTML = cards.map(({ tag, avg, general }) => {
+		box.innerHTML = cards.map(({ tag, avg, general, done }) => {
 			const c = window.tagColor ? window.tagColor(tag.id) : '';
 			const fake = { tags: [tag.id], health: avg, taskStatus: 'in progress' };
-			const label = _t(tilePlant({}, avg).label);
+			const label = done ? _t('All done') : _t(tilePlant({}, avg).label);
 			const act = `data-fv-garden="${tag.id}"${general ? ' data-fv-own' : ''}`;
 			const name = `<b translate="no">${esc(tag.name)}<span class="more" aria-hidden="true">›</span></b>`;
-			return `<button type="button" class="fv-g" style="${c ? tint(fake) : ''}" ${act}>${plant(fake, 52)}${name}<small>${esc(general ? `${_t('General')} · ${label}` : label)}</small></button>`;
+			return `<button type="button" class="fv-g${done ? ' done' : ''}" style="${c ? tint(fake) : ''}" ${act}>${plant(fake, 52, undefined, done ? '🌸' : '')}${name}<small>${esc(general ? `${_t('General')} · ${label}` : label)}</small></button>`;
 		}).join('');
 	}
 	// Panel header: plain title at the top, breadcrumb + "See all tasks" when drilled in.
@@ -632,17 +651,18 @@
 		renderGarden();
 	}
 
-	// Dashboard → All tiles keeps the area you're looking at. Back at the top level,
-	// only a filter that came from the Dashboard is dropped, not one picked elsewhere.
+	// Dashboard → All tiles keeps the area you're looking at. Back on the Dashboard,
+	// that filter is dropped again; one picked elsewhere stays.
 	let gardenFilter = null;
-	function syncGardenFilter() {
-		if (gardenRoot && TAGS_BY_ID[gardenRoot]) {
-			gardenFilter = gardenRoot;
-			if (activeTagFilter !== gardenRoot) window.openTagList?.(gardenRoot);
-		} else {
-			if (gardenFilter && activeTagFilter === gardenFilter) window.exitTagList?.();
-			gardenFilter = null;
-		}
+	function applyGardenFilter() {
+		if (!gardenRoot || !TAGS_BY_ID[gardenRoot] || activeTagFilter === gardenRoot) return;
+		gardenFilter = gardenRoot;
+		window.openTagList?.(gardenRoot);
+	}
+	function dropGardenFilter() {
+		const id = gardenFilter;
+		gardenFilter = null;
+		if (id && activeTagFilter === id) window.exitTagList?.();
 	}
 
 	// ---- Balance: each area's share of what you did (done check-ins) vs what you planned ----
@@ -1261,6 +1281,7 @@
 		db.classList.toggle('hidden', view !== 'dashboard');
 		gallery.closest('section').classList.toggle('hidden', view !== 'tiles');
 		document.querySelectorAll('#viewTabs [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+		if (view === 'dashboard') dropGardenFilter();
 		renderGreeting();
 		if (view === 'today' || view === 'dashboard') render();
 		if (view === 'week') renderWeek();
@@ -1333,7 +1354,7 @@
 
 		document.getElementById('viewTabs').addEventListener('click', e => {
 			const b = e.target.closest('[data-view]');
-			if (b) { if (b.dataset.view === 'tiles' && view === 'dashboard') syncGardenFilter(); setView(b.dataset.view); window.track?.('view_switched', { view: b.dataset.view }); }
+			if (b) { if (b.dataset.view === 'tiles' && view === 'dashboard') applyGardenFilter(); setView(b.dataset.view); window.track?.('view_switched', { view: b.dataset.view }); }
 		});
 		document.getElementById('focusView').addEventListener('click', e => {
 			const el = e.target.closest('[data-fv-kind],[data-fv-done],[data-fv-skip],[data-fv-tick],[data-fv-open],[data-day],[data-fv-tag],[data-fv-add]');
