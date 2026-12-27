@@ -632,6 +632,19 @@
 		renderGarden();
 	}
 
+	// Dashboard → All tiles keeps the area you're looking at. Back at the top level,
+	// only a filter that came from the Dashboard is dropped, not one picked elsewhere.
+	let gardenFilter = null;
+	function syncGardenFilter() {
+		if (gardenRoot && TAGS_BY_ID[gardenRoot]) {
+			gardenFilter = gardenRoot;
+			if (activeTagFilter !== gardenRoot) window.openTagList?.(gardenRoot);
+		} else {
+			if (gardenFilter && activeTagFilter === gardenFilter) window.exitTagList?.();
+			gardenFilter = null;
+		}
+	}
+
 	// ---- Balance: each area's share of what you did (done check-ins) vs what you planned ----
 	const BAL_KEY = 'lw_balance_days';
 	let balDays = 30;
@@ -1320,7 +1333,7 @@
 
 		document.getElementById('viewTabs').addEventListener('click', e => {
 			const b = e.target.closest('[data-view]');
-			if (b) { setView(b.dataset.view); window.track?.('view_switched', { view: b.dataset.view }); }
+			if (b) { if (b.dataset.view === 'tiles' && view === 'dashboard') syncGardenFilter(); setView(b.dataset.view); window.track?.('view_switched', { view: b.dataset.view }); }
 		});
 		document.getElementById('focusView').addEventListener('click', e => {
 			const el = e.target.closest('[data-fv-kind],[data-fv-done],[data-fv-skip],[data-fv-tick],[data-fv-open],[data-day],[data-fv-tag],[data-fv-add]');
@@ -1350,7 +1363,8 @@
 			if (tile) { openTilePopup(tile.dataset.fvOpen); return; }
 			const el = e.target.closest('[data-fv-tag]');
 			if (el && window.openTagList) {   // an area's tasks live in All tiles, filtered to that area
-				window.openTagList(el.dataset.fvTag);
+				gardenFilter = el.dataset.fvTag;
+				window.openTagList(gardenFilter);
 				setView('tiles');
 				window.scrollTo(0, 0);
 			}
