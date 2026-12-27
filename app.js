@@ -2265,9 +2265,22 @@ async function confirmDeleteAccount() {
 	}
 }
 
+// A new tile gets the tag of the area being looked at (focus.js); the chip in the
+// popup shows it and can be removed before creating.
+let newTileTagId = null;
+function setNewTileTag(id) {
+	newTileTagId = id && TAGS_BY_ID[id] ? id : null;
+	const box = document.getElementById('newTileTag');
+	if (!box) return;
+	box.classList.toggle('hidden', !newTileTagId);
+	box.innerHTML = newTileTagId ? `<span class="inline-flex max-w-full items-center gap-1 rounded-full bg-white/70 border border-slate-200 px-3 py-1 text-xs font-medium text-slate-600"><span class="truncate" translate="no">🏷️ ${escapeHtml(tagPath(newTileTagId))}</span><button type="button" class="ml-1 text-slate-400 hover:text-red-500" aria-label="${escapeHtml(_t('Remove tag'))}">✕</button></span>` : '';
+	box.querySelector('button')?.addEventListener('click', () => { setNewTileTag(null); document.getElementById('newTileInput')?.focus(); });
+}
+
 function addNewTile() {
 	if (!currentUserId) return;
 	stopTileDictation();
+	setNewTileTag(window.lwCurrentArea?.());
 	const input = document.getElementById('newTileInput');
 	const status = document.getElementById('newTileMicStatus');
 	if (input) input.value = '';
@@ -2286,7 +2299,7 @@ async function submitNewTile() {
 	const name = (input && input.value || '').trim();
 	if (!name) { if (input) input.focus(); return; }
 	closeNewTileModal();
-	const created = await createTileByName(name); // handles insert + render + reminders
+	const created = await createTileByName(name, 'once', { tagIds: newTileTagId ? [newTileTagId] : [] }); // handles insert + render + reminders
 	if (created) window.requestTileIdeas?.(created.id); // background web ideas, only for tasks that need them
 }
 

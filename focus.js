@@ -1459,6 +1459,11 @@
 	}
 
 	window.refreshFocusView = () => { renderGreeting(); if (view === 'today' || view === 'dashboard') render(); else if (view === 'week') renderWeek(); else if (view === 'month') renderMonth(); };
+	// The area on screen, used to tag a new tile: the garden's, or All tiles' tag filter.
+	window.lwCurrentArea = () => {
+		const id = view === 'dashboard' ? gardenRoot : view === 'tiles' ? activeTagFilter : null;
+		return id && TAGS_BY_ID[id] ? id : null;
+	};
 	window.setLwView = v => { if (v === 'today') selDay = null; setView(v); };
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 })();
